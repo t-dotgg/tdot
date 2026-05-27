@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -16,6 +17,73 @@ from selective_inference_sim.randomized_transcripts import (
     gaussian_naive_inference,
     gaussian_sample_split_inference,
 )
+
+
+def _split_repetition_counts(*, reps: int, jobs: int) -> tuple[int, ...]:
+    if reps < 1:
+        raise ValueError("reps must be at least 1")
+    if jobs < 1:
+        raise ValueError("jobs must be at least 1")
+
+    worker_count = min(reps, jobs)
+    base_count, remainder = divmod(reps, worker_count)
+    return tuple(base_count + int(index < remainder) for index in range(worker_count))
+
+
+def _spawn_child_seeds(*, seed: int, count: int) -> tuple[int, ...]:
+    seed_sequence = np.random.SeedSequence(seed)
+    return tuple(
+        int(child.generate_state(1, dtype=np.uint32)[0])
+        for child in seed_sequence.spawn(count)
+    )
+
+
+def _apply_rep_offset(results: pd.DataFrame, *, rep_offset: int) -> pd.DataFrame:
+    if rep_offset == 0:
+        return results
+    offset_results = results.copy()
+    offset_results["rep"] = offset_results["rep"] + rep_offset
+    return offset_results
+
+
+def _run_null_chunk(task: dict[str, object]) -> pd.DataFrame:
+    results = run_deterministic_transcript_null_experiment(
+        p_values=task["p_values"],
+        tau_values=task["tau_values"],
+        transcript_counts=task["transcript_counts"],
+        reps=task["reps"],
+        alpha=task["alpha"],
+        seed=task["seed"],
+        exploration_fraction=task["exploration_fraction"],
+        outer_nodes=task["outer_nodes"],
+        hermite_nodes=task["hermite_nodes"],
+    )
+    return _apply_rep_offset(results, rep_offset=task["rep_offset"])
+
+
+def _run_power_chunk(task: dict[str, object]) -> pd.DataFrame:
+    results = run_deterministic_transcript_power_experiment(
+        p=task["p"],
+        effect_sizes=task["effect_sizes"],
+        tau_values=task["tau_values"],
+        transcript_counts=task["transcript_counts"],
+        reps=task["reps"],
+        alpha=task["alpha"],
+        seed=task["seed"],
+        signal_index=task["signal_index"],
+        exploration_fraction=task["exploration_fraction"],
+        outer_nodes=task["outer_nodes"],
+        hermite_nodes=task["hermite_nodes"],
+    )
+    return _apply_rep_offset(results, rep_offset=task["rep_offset"])
+
+
+def _map_chunks(worker, tasks: list[dict[str, object]]) -> list[pd.DataFrame]:
+    try:
+        with ProcessPoolExecutor(max_workers=len(tasks)) as executor:
+            return list(executor.map(worker, tasks))
+    except (NotImplementedError, PermissionError):
+        return [worker(task) for task in tasks]
 
 
 def _row(
@@ -181,6 +249,57 @@ def run_deterministic_transcript_null_experiment(
     return pd.DataFrame(rows)
 
 
+def run_parallel_deterministic_transcript_null_experiment(
+    *,
+    p_values: Sequence[int],
+    tau_values: Sequence[float],
+    transcript_counts: Sequence[int],
+    reps: int,
+    jobs: int,
+    alpha: float,
+    seed: int,
+    exploration_fraction: float = 0.5,
+    outer_nodes: int = 31,
+    hermite_nodes: int = 25,
+) -> pd.DataFrame:
+    if jobs == 1:
+        return run_deterministic_transcript_null_experiment(
+            p_values=p_values,
+            tau_values=tau_values,
+            transcript_counts=transcript_counts,
+            reps=reps,
+            alpha=alpha,
+            seed=seed,
+            exploration_fraction=exploration_fraction,
+            outer_nodes=outer_nodes,
+            hermite_nodes=hermite_nodes,
+        )
+
+    chunk_counts = _split_repetition_counts(reps=reps, jobs=jobs)
+    child_seeds = _spawn_child_seeds(seed=seed, count=len(chunk_counts))
+    tasks: list[dict[str, object]] = []
+    rep_offset = 0
+    for chunk_reps, child_seed in zip(chunk_counts, child_seeds, strict=True):
+        tasks.append(
+            {
+                "p_values": tuple(p_values),
+                "tau_values": tuple(tau_values),
+                "transcript_counts": tuple(transcript_counts),
+                "reps": chunk_reps,
+                "alpha": alpha,
+                "seed": child_seed,
+                "exploration_fraction": exploration_fraction,
+                "outer_nodes": outer_nodes,
+                "hermite_nodes": hermite_nodes,
+                "rep_offset": rep_offset,
+            }
+        )
+        rep_offset += chunk_reps
+
+    frames = _map_chunks(_run_null_chunk, tasks)
+    return pd.concat(frames, ignore_index=True)
+
+
 def run_deterministic_transcript_power_experiment(
     *,
     p: int,
@@ -234,3 +353,60 @@ def run_deterministic_transcript_power_experiment(
             )
 
     return pd.DataFrame(rows)
+
+
+def run_parallel_deterministic_transcript_power_experiment(
+    *,
+    p: int,
+    effect_sizes: Sequence[float],
+    tau_values: Sequence[float],
+    transcript_counts: Sequence[int],
+    reps: int,
+    jobs: int,
+    alpha: float,
+    seed: int,
+    signal_index: int = 0,
+    exploration_fraction: float = 0.5,
+    outer_nodes: int = 31,
+    hermite_nodes: int = 25,
+) -> pd.DataFrame:
+    if jobs == 1:
+        return run_deterministic_transcript_power_experiment(
+            p=p,
+            effect_sizes=effect_sizes,
+            tau_values=tau_values,
+            transcript_counts=transcript_counts,
+            reps=reps,
+            alpha=alpha,
+            seed=seed,
+            signal_index=signal_index,
+            exploration_fraction=exploration_fraction,
+            outer_nodes=outer_nodes,
+            hermite_nodes=hermite_nodes,
+        )
+
+    chunk_counts = _split_repetition_counts(reps=reps, jobs=jobs)
+    child_seeds = _spawn_child_seeds(seed=seed, count=len(chunk_counts))
+    tasks: list[dict[str, object]] = []
+    rep_offset = 0
+    for chunk_reps, child_seed in zip(chunk_counts, child_seeds, strict=True):
+        tasks.append(
+            {
+                "p": p,
+                "effect_sizes": tuple(effect_sizes),
+                "tau_values": tuple(tau_values),
+                "transcript_counts": tuple(transcript_counts),
+                "reps": chunk_reps,
+                "alpha": alpha,
+                "seed": child_seed,
+                "signal_index": signal_index,
+                "exploration_fraction": exploration_fraction,
+                "outer_nodes": outer_nodes,
+                "hermite_nodes": hermite_nodes,
+                "rep_offset": rep_offset,
+            }
+        )
+        rep_offset += chunk_reps
+
+    frames = _map_chunks(_run_power_chunk, tasks)
+    return pd.concat(frames, ignore_index=True)

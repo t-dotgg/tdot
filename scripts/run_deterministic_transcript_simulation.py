@@ -20,8 +20,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from selective_inference_sim.deterministic_experiments import (
-    run_deterministic_transcript_null_experiment,
-    run_deterministic_transcript_power_experiment,
+    run_parallel_deterministic_transcript_null_experiment,
+    run_parallel_deterministic_transcript_power_experiment,
 )
 from selective_inference_sim.summaries import summarize_rejection_rates
 
@@ -83,6 +83,7 @@ def main() -> None:
     parser.add_argument("--alpha", type=float, default=0.05)
     parser.add_argument("--outer-nodes", type=int, default=31)
     parser.add_argument("--hermite-nodes", type=int, default=25)
+    parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args()
 
     tables_dir = Path("outputs/tables")
@@ -93,11 +94,12 @@ def main() -> None:
     tau_values = (0.5, 1.0)
     transcript_counts = (3, 5)
 
-    null_results = run_deterministic_transcript_null_experiment(
+    null_results = run_parallel_deterministic_transcript_null_experiment(
         p_values=(10, 25, 50),
         tau_values=tau_values,
         transcript_counts=transcript_counts,
         reps=args.reps,
+        jobs=args.jobs,
         alpha=args.alpha,
         seed=args.seed,
         outer_nodes=args.outer_nodes,
@@ -112,12 +114,13 @@ def main() -> None:
     )
     null_summary.to_csv(tables_dir / "deterministic_transcript_null_summary.csv", index=False)
 
-    power_results = run_deterministic_transcript_power_experiment(
+    power_results = run_parallel_deterministic_transcript_power_experiment(
         p=50,
         effect_sizes=(0.0, 2.0, 3.0, 4.0),
         tau_values=tau_values,
         transcript_counts=transcript_counts,
         reps=args.reps,
+        jobs=args.jobs,
         alpha=args.alpha,
         seed=args.seed + 1,
         outer_nodes=args.outer_nodes,
