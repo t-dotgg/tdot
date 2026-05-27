@@ -270,3 +270,71 @@ Generated result tables:
 
 - `outputs/tables/deterministic_transcript_null_summary.csv`
 - `outputs/tables/deterministic_transcript_power_summary.csv`
+
+## Narrowed Final Grid And Robustness Results
+
+We narrowed the deterministic grid to the most important paper candidates:
+
+- `sample_split`
+- `quadrature_single_tau_0.5`
+- `quadrature_repeated_tau_1.0_m_3`
+- `quadrature_repeated_tau_1.0_m_5`
+- `naive` as the invalid reference method
+
+Setup:
+
+- Candidate hypotheses: `p = 50`.
+- Effect sizes: `0.0`, `2.0`, `3.0`, `4.0`.
+- Main repetitions: `1000`.
+- Main quadrature: `outer_nodes = 15`, `hermite_nodes = 11`.
+- Robustness repetitions: `200`.
+- Robustness quadrature comparison: `15/11` vs `25/17`.
+- Seed: `20260527`.
+- Parallel workers: `jobs = 4`.
+- Reproduction command:
+
+```bash
+/opt/homebrew/bin/python3.11 scripts/run_deterministic_final_grid_simulation.py --reps 1000 --robustness-reps 200 --seed 20260527 --outer-nodes 15 --hermite-nodes 11 --robust-outer-nodes 25 --robust-hermite-nodes 17 --jobs 4
+```
+
+Main null result:
+
+| Method | Reps | Empirical Type I error | 95% simulation CI |
+|---|---:|---:|---:|
+| naive | 1000 | 0.919 | [0.900, 0.934] |
+| sample_split | 1000 | 0.041 | [0.030, 0.055] |
+| quadrature_single_tau_0.5 | 1000 | 0.054 | [0.042, 0.070] |
+| quadrature_repeated_tau_1.0_m_3 | 1000 | 0.054 | [0.042, 0.070] |
+| quadrature_repeated_tau_1.0_m_5 | 1000 | 0.060 | [0.047, 0.076] |
+
+Main power result:
+
+| Method | Effect 2.0 | Effect 3.0 | Effect 4.0 |
+|---|---:|---:|---:|
+| sample_split | 0.121 | 0.340 | 0.638 |
+| quadrature_single_tau_0.5 | 0.160 | 0.450 | 0.787 |
+| quadrature_repeated_tau_1.0_m_3 | 0.212 | 0.553 | 0.833 |
+| quadrature_repeated_tau_1.0_m_5 | 0.214 | 0.534 | 0.830 |
+
+Quadrature robustness result:
+
+| Method | Type I, 15/11 | Type I, 25/17 | Effect 3.0 power, 15/11 | Effect 3.0 power, 25/17 |
+|---|---:|---:|---:|---:|
+| sample_split | 0.045 | 0.045 | 0.310 | 0.310 |
+| quadrature_single_tau_0.5 | 0.040 | 0.040 | 0.460 | 0.455 |
+| quadrature_repeated_tau_1.0_m_3 | 0.040 | 0.040 | 0.585 | 0.575 |
+| quadrature_repeated_tau_1.0_m_5 | 0.045 | 0.045 | 0.580 | 0.575 |
+
+Interpretation:
+
+- The final-grid result gives the cleanest evidence so far: the corrected deterministic transcript methods are near the nominal 5% level while naive post-selection inference rejects under the null more than 90% of the time.
+- The repeated transcript methods recover substantial power relative to sample splitting. At effect size `3.0`, sample splitting rejects `34.0%`, while repeated deterministic transcripts reject `53.4%` to `55.3%`.
+- The quadrature robustness check is stable: moving from `15/11` to `25/17` does not materially change Type I error or power in the `200`-rep comparison.
+- Based on these results, the leading method for the paper is `quadrature_repeated_tau_1.0_m_3`: it has Type I error `0.054` and the highest power at effect sizes `3.0` and `4.0` in the `1000`-rep final grid.
+
+Generated result tables:
+
+- `outputs/tables/deterministic_final_grid_null_summary.csv`
+- `outputs/tables/deterministic_final_grid_power_summary.csv`
+- `outputs/tables/deterministic_quadrature_robustness_null_summary.csv`
+- `outputs/tables/deterministic_quadrature_robustness_power_summary.csv`
