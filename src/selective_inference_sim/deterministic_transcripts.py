@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from math import factorial
 
 import numpy as np
@@ -47,6 +48,7 @@ def _validate_quadrature_inputs(
         raise ValueError("hermite_nodes must be at least 5")
 
 
+@lru_cache(maxsize=None)
 def _standard_normal_expectation_nodes(
     node_count: int,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
@@ -55,6 +57,12 @@ def _standard_normal_expectation_nodes(
         np.sqrt(2.0) * nodes.astype(np.float64),
         (weights / np.sqrt(np.pi)).astype(np.float64),
     )
+
+
+@lru_cache(maxsize=None)
+def _legendre_nodes(node_count: int) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    nodes, weights = leggauss(node_count)
+    return nodes.astype(np.float64), weights.astype(np.float64)
 
 
 def single_transcript_winner_probabilities(
@@ -69,24 +77,49 @@ def single_transcript_winner_probabilities(
     if hermite_nodes < 5:
         raise ValueError("hermite_nodes must be at least 5")
 
-    noise_nodes, noise_weights = _standard_normal_expectation_nodes(hermite_nodes)
     p = int(statistics.shape[0])
-    probabilities = np.empty(p, dtype=np.float64)
-    log_weights = np.log(noise_weights)
-
-    for winner_index in range(p):
-        competitors = np.arange(p) != winner_index
-        deltas = (statistics[winner_index] - statistics[competitors]) / tau
-        log_terms: list[float] = []
-        for node, log_weight in zip(noise_nodes, log_weights, strict=True):
-            log_cdf_sum = float(np.sum(special.log_ndtr(node + deltas)))
-            log_terms.append(log_weight + log_cdf_sum)
-        probabilities[winner_index] = float(np.exp(special.logsumexp(log_terms)))
+    noise_nodes, noise_weights = _standard_normal_expectation_nodes(hermite_nodes)
+    scaled_differences = (statistics[:, np.newaxis] - statistics[np.newaxis, :]) / tau
+    log_terms = special.log_ndtr(
+        noise_nodes[:, np.newaxis, np.newaxis] + scaled_differences[np.newaxis, :, :]
+    )
+    indices = np.arange(p)
+    log_terms[:, indices, indices] = 0.0
+    log_probability_terms = np.sum(log_terms, axis=2)
+    log_weighted_terms = log_probability_terms + np.log(noise_weights)[:, np.newaxis]
+    probabilities = np.exp(special.logsumexp(log_weighted_terms, axis=0))
 
     total = float(probabilities.sum())
     if total <= 0.0:
         raise RuntimeError("winner probability quadrature underflowed")
     return probabilities / total
+
+
+def _single_transcript_selection_probability(
+    statistics: NDArray[np.float64],
+    *,
+    selected_index: int,
+    tau: float,
+    hermite_nodes: int = 31,
+) -> float:
+    _validate_statistics(statistics)
+    if selected_index < 0 or selected_index >= statistics.shape[0]:
+        raise ValueError("selected_index must be inside the statistic vector")
+    if tau <= 0.0:
+        raise ValueError("tau must be positive")
+    if hermite_nodes < 5:
+        raise ValueError("hermite_nodes must be at least 5")
+
+    noise_nodes, noise_weights = _standard_normal_expectation_nodes(hermite_nodes)
+    competitors = np.arange(statistics.shape[0]) != selected_index
+    scaled_differences = (statistics[selected_index] - statistics[competitors]) / tau
+    log_probability_terms = np.sum(
+        special.log_ndtr(noise_nodes[:, np.newaxis] + scaled_differences[np.newaxis, :]),
+        axis=1,
+    )
+    return float(
+        np.exp(special.logsumexp(log_probability_terms + np.log(noise_weights)))
+    )
 
 
 def plurality_selection_probability(
@@ -149,7 +182,7 @@ def _integrate_standard_normal_weighted(
 ) -> float:
     if lower >= upper:
         return 0.0
-    nodes, weights = leggauss(node_count)
+    nodes, weights = _legendre_nodes(node_count)
     midpoint = 0.5 * (lower + upper)
     half_width = 0.5 * (upper - lower)
     t_values = midpoint + half_width * nodes
@@ -180,12 +213,12 @@ def randomized_transcript_quadrature_p_value(
     def weight_function(candidate_value: float) -> float:
         candidate = statistics.copy()
         candidate[selected_index] = candidate_value
-        probabilities = single_transcript_winner_probabilities(
+        return _single_transcript_selection_probability(
             candidate,
+            selected_index=selected_index,
             tau=tau,
             hermite_nodes=hermite_nodes,
         )
-        return float(probabilities[selected_index])
 
     lower = -float(integration_bound)
     upper = float(integration_bound)

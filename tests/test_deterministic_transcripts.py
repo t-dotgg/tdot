@@ -4,6 +4,7 @@ import pytest
 from selective_inference_sim.deterministic_transcripts import (
     DeterministicPValueResult,
     GaussianInferenceResult,
+    _single_transcript_selection_probability,
     plurality_selection_probability,
     randomized_transcript_quadrature_inference,
     randomized_transcript_quadrature_p_value,
@@ -37,6 +38,24 @@ def test_single_transcript_winner_probabilities_favor_larger_statistic():
 
     assert probabilities[0] > probabilities[1] > probabilities[2]
     assert probabilities.sum() == pytest.approx(1.0, abs=2e-4)
+
+
+def test_single_transcript_selection_probability_matches_probability_vector():
+    statistics = np.array([1.8, 0.7, -0.4, 0.1], dtype=np.float64)
+
+    probabilities = single_transcript_winner_probabilities(
+        statistics,
+        tau=0.7,
+        hermite_nodes=25,
+    )
+    selected_probability = _single_transcript_selection_probability(
+        statistics,
+        selected_index=0,
+        tau=0.7,
+        hermite_nodes=25,
+    )
+
+    assert selected_probability == pytest.approx(probabilities[0], abs=1e-8)
 
 
 def test_plurality_selection_probability_matches_one_transcript_probability():
