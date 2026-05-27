@@ -1,7 +1,11 @@
 import numpy as np
 
 from selective_inference_sim.data import generate_gaussian_linear_data
-from selective_inference_sim.protocols import InferenceResult, naive_inference, sample_split_inference
+from selective_inference_sim.protocols import (
+    InferenceResult,
+    naive_inference,
+    sample_split_inference,
+)
 
 
 def test_naive_inference_returns_selected_feature_and_p_value():

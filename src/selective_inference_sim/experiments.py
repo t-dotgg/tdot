@@ -6,7 +6,11 @@ import numpy as np
 import pandas as pd
 
 from selective_inference_sim.data import generate_gaussian_linear_data
-from selective_inference_sim.protocols import InferenceResult, naive_inference, sample_split_inference
+from selective_inference_sim.protocols import (
+    InferenceResult,
+    naive_inference,
+    sample_split_inference,
+)
 
 
 def _result_row(
