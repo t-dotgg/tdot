@@ -51,6 +51,8 @@ def _run_null_chunk(task: dict[str, object]) -> pd.DataFrame:
         p_values=task["p_values"],
         tau_values=task["tau_values"],
         transcript_counts=task["transcript_counts"],
+        single_tau_values=task["single_tau_values"],
+        repeated_configs=task["repeated_configs"],
         reps=task["reps"],
         alpha=task["alpha"],
         seed=task["seed"],
@@ -67,6 +69,8 @@ def _run_power_chunk(task: dict[str, object]) -> pd.DataFrame:
         effect_sizes=task["effect_sizes"],
         tau_values=task["tau_values"],
         transcript_counts=task["transcript_counts"],
+        single_tau_values=task["single_tau_values"],
+        repeated_configs=task["repeated_configs"],
         reps=task["reps"],
         alpha=task["alpha"],
         seed=task["seed"],
@@ -121,6 +125,8 @@ def _append_methods(
     inference_statistics: np.ndarray,
     tau_values: Sequence[float],
     transcript_counts: Sequence[int],
+    single_tau_values: Sequence[float] | None = None,
+    repeated_configs: Sequence[tuple[float, int]] | None = None,
     rep: int,
     alpha: float,
     effect_size: float,
@@ -154,50 +160,57 @@ def _append_methods(
         )
     )
 
-    for tau in tau_values:
-        single_rng = np.random.default_rng(int(seed_rng.integers(0, np.iinfo(np.int32).max)))
+    method_grid: list[tuple[str, float, int | None]] = []
+    if single_tau_values is None and repeated_configs is None:
+        for tau in tau_values:
+            method_grid.append(("single", tau, None))
+            method_grid.extend(
+                ("repeated", tau, transcript_count)
+                for transcript_count in transcript_counts
+            )
+    else:
+        method_grid.extend(("single", tau, None) for tau in tuple(single_tau_values or ()))
+        method_grid.extend(
+            ("repeated", tau, transcript_count)
+            for tau, transcript_count in tuple(repeated_configs or ())
+        )
+
+    for method_kind, tau, transcript_count in method_grid:
+        method_rng = np.random.default_rng(int(seed_rng.integers(0, np.iinfo(np.int32).max)))
+        if method_kind == "single":
+            result = randomized_transcript_quadrature_inference(
+                full_statistics,
+                tau=tau,
+                rng=method_rng,
+                outer_nodes=outer_nodes,
+                hermite_nodes=hermite_nodes,
+            )
+            row_transcript_count = 1
+        else:
+            if transcript_count is None:
+                raise RuntimeError("repeated transcript method requires transcript_count")
+            result = repeated_transcript_quadrature_inference(
+                full_statistics,
+                tau=tau,
+                transcript_count=transcript_count,
+                rng=method_rng,
+                outer_nodes=outer_nodes,
+                hermite_nodes=hermite_nodes,
+            )
+            row_transcript_count = transcript_count
+
         rows.append(
             _row(
                 experiment=experiment,
-                result=randomized_transcript_quadrature_inference(
-                    full_statistics,
-                    tau=tau,
-                    rng=single_rng,
-                    outer_nodes=outer_nodes,
-                    hermite_nodes=hermite_nodes,
-                ),
+                result=result,
                 rep=rep,
                 alpha=alpha,
                 tau=tau,
-                transcript_count=1,
+                transcript_count=row_transcript_count,
                 effect_size=effect_size,
                 signal_index=signal_index,
             )
         )
-
-        for transcript_count in transcript_counts:
-            repeated_rng = np.random.default_rng(
-                int(seed_rng.integers(0, np.iinfo(np.int32).max))
-            )
-            rows.append(
-                _row(
-                    experiment=experiment,
-                    result=repeated_transcript_quadrature_inference(
-                        full_statistics,
-                        tau=tau,
-                        transcript_count=transcript_count,
-                        rng=repeated_rng,
-                        outer_nodes=outer_nodes,
-                        hermite_nodes=hermite_nodes,
-                    ),
-                    rep=rep,
-                    alpha=alpha,
-                    tau=tau,
-                    transcript_count=transcript_count,
-                    effect_size=effect_size,
-                    signal_index=signal_index,
-                )
-            )
 
 
 def run_deterministic_transcript_null_experiment(
@@ -205,6 +218,8 @@ def run_deterministic_transcript_null_experiment(
     p_values: Sequence[int],
     tau_values: Sequence[float],
     transcript_counts: Sequence[int],
+    single_tau_values: Sequence[float] | None = None,
+    repeated_configs: Sequence[tuple[float, int]] | None = None,
     reps: int,
     alpha: float,
     seed: int,
@@ -237,6 +252,8 @@ def run_deterministic_transcript_null_experiment(
                 inference_statistics=inference_statistics,
                 tau_values=tau_values,
                 transcript_counts=transcript_counts,
+                single_tau_values=single_tau_values,
+                repeated_configs=repeated_configs,
                 rep=rep,
                 alpha=alpha,
                 effect_size=0.0,
@@ -254,6 +271,8 @@ def run_parallel_deterministic_transcript_null_experiment(
     p_values: Sequence[int],
     tau_values: Sequence[float],
     transcript_counts: Sequence[int],
+    single_tau_values: Sequence[float] | None = None,
+    repeated_configs: Sequence[tuple[float, int]] | None = None,
     reps: int,
     jobs: int,
     alpha: float,
@@ -267,6 +286,8 @@ def run_parallel_deterministic_transcript_null_experiment(
             p_values=p_values,
             tau_values=tau_values,
             transcript_counts=transcript_counts,
+            single_tau_values=single_tau_values,
+            repeated_configs=repeated_configs,
             reps=reps,
             alpha=alpha,
             seed=seed,
@@ -285,6 +306,12 @@ def run_parallel_deterministic_transcript_null_experiment(
                 "p_values": tuple(p_values),
                 "tau_values": tuple(tau_values),
                 "transcript_counts": tuple(transcript_counts),
+                "single_tau_values": None
+                if single_tau_values is None
+                else tuple(single_tau_values),
+                "repeated_configs": None
+                if repeated_configs is None
+                else tuple(repeated_configs),
                 "reps": chunk_reps,
                 "alpha": alpha,
                 "seed": child_seed,
@@ -306,6 +333,8 @@ def run_deterministic_transcript_power_experiment(
     effect_sizes: Sequence[float],
     tau_values: Sequence[float],
     transcript_counts: Sequence[int],
+    single_tau_values: Sequence[float] | None = None,
+    repeated_configs: Sequence[tuple[float, int]] | None = None,
     reps: int,
     alpha: float,
     seed: int,
@@ -343,6 +372,8 @@ def run_deterministic_transcript_power_experiment(
                 inference_statistics=inference_statistics,
                 tau_values=tau_values,
                 transcript_counts=transcript_counts,
+                single_tau_values=single_tau_values,
+                repeated_configs=repeated_configs,
                 rep=rep,
                 alpha=alpha,
                 effect_size=effect_size,
@@ -361,6 +392,8 @@ def run_parallel_deterministic_transcript_power_experiment(
     effect_sizes: Sequence[float],
     tau_values: Sequence[float],
     transcript_counts: Sequence[int],
+    single_tau_values: Sequence[float] | None = None,
+    repeated_configs: Sequence[tuple[float, int]] | None = None,
     reps: int,
     jobs: int,
     alpha: float,
@@ -376,6 +409,8 @@ def run_parallel_deterministic_transcript_power_experiment(
             effect_sizes=effect_sizes,
             tau_values=tau_values,
             transcript_counts=transcript_counts,
+            single_tau_values=single_tau_values,
+            repeated_configs=repeated_configs,
             reps=reps,
             alpha=alpha,
             seed=seed,
@@ -396,6 +431,12 @@ def run_parallel_deterministic_transcript_power_experiment(
                 "effect_sizes": tuple(effect_sizes),
                 "tau_values": tuple(tau_values),
                 "transcript_counts": tuple(transcript_counts),
+                "single_tau_values": None
+                if single_tau_values is None
+                else tuple(single_tau_values),
+                "repeated_configs": None
+                if repeated_configs is None
+                else tuple(repeated_configs),
                 "reps": chunk_reps,
                 "alpha": alpha,
                 "seed": child_seed,

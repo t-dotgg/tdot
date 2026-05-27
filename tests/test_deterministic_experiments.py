@@ -37,6 +37,30 @@ def test_deterministic_null_experiment_schema_and_methods():
     assert result.shape[0] == 8
 
 
+def test_deterministic_null_experiment_can_use_custom_method_grid():
+    result = run_deterministic_transcript_null_experiment(
+        p_values=(3,),
+        tau_values=(0.5, 1.0),
+        transcript_counts=(3, 5),
+        single_tau_values=(0.5,),
+        repeated_configs=((1.0, 3), (1.0, 5)),
+        reps=1,
+        alpha=0.05,
+        seed=44,
+        outer_nodes=15,
+        hermite_nodes=11,
+    )
+
+    assert result.shape[0] == 5
+    single = result[result["method"] == "randomized_transcript_quadrature"]
+    repeated = result[result["method"] == "repeated_transcript_quadrature"]
+    assert single["tau"].tolist() == [0.5]
+    assert set(zip(repeated["tau"], repeated["transcript_count"], strict=True)) == {
+        (1.0, 3),
+        (1.0, 5),
+    }
+
+
 def test_deterministic_experiments_are_reproducible():
     first = run_deterministic_transcript_null_experiment(
         p_values=(4,),
