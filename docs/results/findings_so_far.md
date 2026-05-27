@@ -145,3 +145,62 @@ Generated result tables:
 
 - `outputs/tables/randomized_transcript_null_summary.csv`
 - `outputs/tables/randomized_transcript_power_summary.csv`
+
+## Repeated Randomized Transcript First Results
+
+We implemented option 3: repeated randomized transcripts with plurality aggregation.
+
+Setup:
+
+- Statistic model: independent Gaussian z-statistics.
+- Transcript replicates: \(M \in \{3,5\}\).
+- Transcript noise: \(\tau \in \{0.5,1.0\}\).
+- Aggregation rule: plurality winner across transcript-level winners, with deterministic tie-breaking by smallest feature index.
+- Corrected method: conditional Monte Carlo selective p-value conditioning on the aggregate selected index and observed non-selected statistics.
+- Repetitions: `20`.
+- Seed: `20260527`.
+- Reproduction command:
+
+```bash
+/opt/homebrew/bin/python3.11 scripts/run_repeated_randomized_transcript_simulation.py --reps 20 --seed 20260527 --target-acceptances 100 --batch-size 1000 --max-draws 100000
+```
+
+Headline null result at `p = 50`:
+
+| Method | Tau | Transcripts | Reps | Empirical Type I error | 95% Monte Carlo CI |
+|---|---:|---:|---:|---:|---:|
+| naive | NA | NA | 20 | 1.000 | [0.839, 1.000] |
+| sample_split | NA | NA | 20 | 0.000 | [0.000, 0.161] |
+| randomized_transcript | 0.5 | 1 | 20 | 0.000 | [0.000, 0.161] |
+| randomized_transcript | 1.0 | 1 | 20 | 0.000 | [0.000, 0.161] |
+| repeated_randomized_transcripts | 0.5 | 3 | 20 | 0.000 | [0.000, 0.161] |
+| repeated_randomized_transcripts | 0.5 | 5 | 20 | 0.000 | [0.000, 0.161] |
+| repeated_randomized_transcripts | 1.0 | 3 | 20 | 0.000 | [0.000, 0.161] |
+| repeated_randomized_transcripts | 1.0 | 5 | 20 | 0.000 | [0.000, 0.161] |
+
+Headline power result at `p = 50`:
+
+| Method | Tau | Transcripts | Effect size | Reps | Rejection rate | 95% Monte Carlo CI |
+|---|---:|---:|---:|---:|---:|---:|
+| sample_split | NA | NA | 3.0 | 20 | 0.350 | [0.181, 0.567] |
+| randomized_transcript | 0.5 | 1 | 3.0 | 20 | 0.500 | [0.299, 0.701] |
+| randomized_transcript | 1.0 | 1 | 3.0 | 20 | 0.450 | [0.258, 0.658] |
+| repeated_randomized_transcripts | 0.5 | 3 | 3.0 | 20 | 0.650 | [0.433, 0.819] |
+| repeated_randomized_transcripts | 0.5 | 5 | 3.0 | 20 | 0.600 | [0.387, 0.781] |
+| repeated_randomized_transcripts | 1.0 | 3 | 3.0 | 20 | 0.550 | [0.342, 0.742] |
+| repeated_randomized_transcripts | 1.0 | 5 | 3.0 | 20 | 0.700 | [0.481, 0.855] |
+| sample_split | NA | NA | 4.0 | 20 | 0.750 | [0.531, 0.888] |
+| repeated_randomized_transcripts | 0.5 | 3 | 4.0 | 20 | 0.800 | [0.584, 0.919] |
+| repeated_randomized_transcripts | 1.0 | 3 | 4.0 | 20 | 0.900 | [0.699, 0.972] |
+
+Interpretation:
+
+- These option 3 numbers are preliminary because the first run used only `20` repetitions.
+- The null results are directionally encouraging: naive remains invalid, while corrected repeated-transcript methods do not show Type I error inflation in this small run.
+- Repeated transcripts show possible power gains over sample splitting and the one-transcript method at effect size `3.0`.
+- The next serious check should use more repetitions and a larger conditional Monte Carlo budget, likely run outside the interactive loop.
+
+Generated result tables:
+
+- `outputs/tables/repeated_transcript_null_summary.csv`
+- `outputs/tables/repeated_transcript_power_summary.csv`
