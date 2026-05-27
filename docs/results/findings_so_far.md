@@ -393,3 +393,65 @@ Generated result tables:
 
 - `outputs/tables/correlated_synthetic_null_summary.csv`
 - `outputs/tables/correlated_synthetic_power_summary.csv`
+
+## Correlated Tuning And Selection Diagnostics
+
+We then diagnosed why sample splitting was competitive under correlated alternatives by expanding the transcript tuning grid and adding selection-accuracy summaries.
+
+Setup:
+
+- Candidate hypotheses: `p = 50`.
+- Covariance structures: equicorrelation, AR(1), block, factor.
+- Repetitions: `200`.
+- Single transcript noise: `tau = 0.25`, `0.5`, `1.0`.
+- Repeated transcript noise: `tau = 0.25`, `0.5`, `1.0`.
+- Repeated transcript counts: `M = 3`, `5`.
+- Quadrature: `outer_nodes = 15`, `hermite_nodes = 11`.
+- Seed: `20260529`.
+- Parallel workers: `jobs = 4`.
+- Reproduction command:
+
+```bash
+/opt/homebrew/bin/python3.11 scripts/run_correlated_tuning_simulation.py --reps 200 --seed 20260529 --p 50 --outer-nodes 15 --hermite-nodes 11 --jobs 4 --single-taus 0.25,0.5,1.0 --repeated-taus 0.25,0.5,1.0 --transcript-counts 3,5
+```
+
+Null result:
+
+| Covariance | naive Type I | sample_split Type I | corrected transcript Type I range |
+|---|---:|---:|---:|
+| AR(1) | 0.795 | 0.050 | 0.020-0.055 |
+| block | 0.755 | 0.015 | 0.035-0.050 |
+| equicorrelation | 0.660 | 0.035 | 0.025-0.045 |
+| factor | 0.850 | 0.045 | 0.045-0.065 |
+
+Power at effect size `3.0` for the two leading repeated-transcript candidates:
+
+| Covariance | sample_split | repeated tau=0.5, M=3 | repeated tau=1.0, M=5 |
+|---|---:|---:|---:|
+| AR(1) | 0.745 | 0.675 | 0.680 |
+| block | 0.735 | 0.740 | 0.740 |
+| equicorrelation | 0.830 | 0.755 | 0.755 |
+| factor | 0.675 | 0.660 | 0.660 |
+
+Selection accuracy at effect size `3.0`:
+
+| Covariance | sample_split | repeated tau=0.5, M=3 | repeated tau=1.0, M=5 |
+|---|---:|---:|---:|
+| AR(1) | 0.785 | 0.785 | 0.715 |
+| block | 0.815 | 0.805 | 0.740 |
+| equicorrelation | 0.885 | 0.880 | 0.840 |
+| factor | 0.735 | 0.750 | 0.725 |
+
+Interpretation:
+
+- The conditional transcript corrections remain valid across the correlated designs in this tuning grid. The corrected transcript Type I error range is close to the nominal `0.05`, while naive post-selection inference is again badly invalid.
+- The power advantage seen in the independent final grid does not automatically transfer to correlated alternatives. Sample splitting is hard to beat here because it selects on one independent split and tests on another independent split; the transcript methods reuse the full statistic vector and therefore pay a selective-correction cost.
+- Selection accuracy explains part of the behavior. Smaller transcript noise often improves the chance of selecting the signal, but stronger selection can also make the conditional correction more severe. Better selection does not always imply higher rejection power after valid selective adjustment.
+- `repeated_tau_0.5_m_3` is the most stable correlated-setting candidate so far: it keeps Type I error controlled and is competitive in block/factor designs. `repeated_tau_1.0_m_5` has similar effect-size `3.0` power but a slightly higher factor-model null estimate in this `200`-rep run.
+- The next methodological target is therefore not just more simulation. We need a correlated-design improvement, such as covariance-aware transcript randomization, grouped/hierarchical selection, or a theorem that characterizes when transcript inference beats sample splitting.
+
+Generated result tables:
+
+- `outputs/tables/correlated_tuning_null_summary.csv`
+- `outputs/tables/correlated_tuning_power_summary.csv`
+- `outputs/tables/correlated_tuning_selection_summary.csv`
