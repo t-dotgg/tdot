@@ -216,53 +216,54 @@ Setup:
 - Option 3B: repeated randomized transcripts, with deterministic quadrature plus dynamic programming over plurality counts.
 - Transcript noise: \(\tau \in \{0.5, 1.0\}\).
 - Repeated transcript counts: \(M \in \{3,5\}\).
-- Repetitions: `10`.
+- Repetitions: `50`.
 - Seed: `20260527`.
 - Quadrature: `outer_nodes = 15`, `hermite_nodes = 11`.
 - Reproduction command:
 
 ```bash
-/opt/homebrew/bin/python3.11 scripts/run_deterministic_transcript_simulation.py --reps 10 --seed 20260527 --outer-nodes 15 --hermite-nodes 11
+/opt/homebrew/bin/python3.11 scripts/run_deterministic_transcript_simulation.py --reps 50 --seed 20260527 --outer-nodes 15 --hermite-nodes 11
 ```
 
 Headline null result at `p = 50`:
 
 | Method | Tau | Transcripts | Reps | Empirical Type I error | 95% simulation CI |
 |---|---:|---:|---:|---:|---:|
-| naive | NA | NA | 10 | 0.900 | [0.596, 0.982] |
-| sample_split | NA | NA | 10 | 0.100 | [0.018, 0.404] |
-| quadrature_single | 0.5 | 1 | 10 | 0.000 | [0.000, 0.278] |
-| quadrature_single | 1.0 | 1 | 10 | 0.000 | [0.000, 0.278] |
-| quadrature_repeated | 0.5 | 3 | 10 | 0.000 | [0.000, 0.278] |
-| quadrature_repeated | 0.5 | 5 | 10 | 0.000 | [0.000, 0.278] |
-| quadrature_repeated | 1.0 | 3 | 10 | 0.100 | [0.018, 0.404] |
-| quadrature_repeated | 1.0 | 5 | 10 | 0.000 | [0.000, 0.278] |
+| naive | NA | NA | 50 | 0.960 | [0.865, 0.989] |
+| sample_split | NA | NA | 50 | 0.040 | [0.011, 0.135] |
+| quadrature_single | 0.5 | 1 | 50 | 0.100 | [0.043, 0.214] |
+| quadrature_single | 1.0 | 1 | 50 | 0.060 | [0.021, 0.162] |
+| quadrature_repeated | 0.5 | 3 | 50 | 0.140 | [0.070, 0.262] |
+| quadrature_repeated | 0.5 | 5 | 50 | 0.100 | [0.043, 0.214] |
+| quadrature_repeated | 1.0 | 3 | 50 | 0.140 | [0.070, 0.262] |
+| quadrature_repeated | 1.0 | 5 | 50 | 0.080 | [0.032, 0.188] |
 
 Headline power result at `p = 50`:
 
 | Method | Tau | Transcripts | Effect size | Reps | Rejection rate | 95% simulation CI |
 |---|---:|---:|---:|---:|---:|---:|
-| sample_split | NA | NA | 3.0 | 10 | 0.100 | [0.018, 0.404] |
-| quadrature_single | 0.5 | 1 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
-| quadrature_single | 1.0 | 1 | 3.0 | 10 | 0.300 | [0.108, 0.603] |
-| quadrature_repeated | 0.5 | 3 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
-| quadrature_repeated | 0.5 | 5 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
-| quadrature_repeated | 1.0 | 3 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
-| quadrature_repeated | 1.0 | 5 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
-| sample_split | NA | NA | 4.0 | 10 | 0.700 | [0.397, 0.892] |
-| quadrature_single | 0.5 | 1 | 4.0 | 10 | 1.000 | [0.722, 1.000] |
-| quadrature_single | 1.0 | 1 | 4.0 | 10 | 0.900 | [0.596, 0.982] |
-| quadrature_repeated | 0.5 | 3 | 4.0 | 10 | 1.000 | [0.722, 1.000] |
-| quadrature_repeated | 0.5 | 5 | 4.0 | 10 | 1.000 | [0.722, 1.000] |
-| quadrature_repeated | 1.0 | 3 | 4.0 | 10 | 0.900 | [0.596, 0.982] |
-| quadrature_repeated | 1.0 | 5 | 4.0 | 10 | 1.000 | [0.722, 1.000] |
+| sample_split | NA | NA | 3.0 | 50 | 0.320 | [0.208, 0.458] |
+| quadrature_single | 0.5 | 1 | 3.0 | 50 | 0.320 | [0.208, 0.458] |
+| quadrature_single | 1.0 | 1 | 3.0 | 50 | 0.400 | [0.276, 0.538] |
+| quadrature_repeated | 0.5 | 3 | 3.0 | 50 | 0.380 | [0.259, 0.518] |
+| quadrature_repeated | 0.5 | 5 | 3.0 | 50 | 0.360 | [0.241, 0.499] |
+| quadrature_repeated | 1.0 | 3 | 3.0 | 50 | 0.520 | [0.385, 0.652] |
+| quadrature_repeated | 1.0 | 5 | 3.0 | 50 | 0.520 | [0.385, 0.652] |
+| sample_split | NA | NA | 4.0 | 50 | 0.640 | [0.501, 0.759] |
+| quadrature_single | 0.5 | 1 | 4.0 | 50 | 0.740 | [0.604, 0.841] |
+| quadrature_single | 1.0 | 1 | 4.0 | 50 | 0.640 | [0.501, 0.759] |
+| quadrature_repeated | 0.5 | 3 | 4.0 | 50 | 0.800 | [0.670, 0.888] |
+| quadrature_repeated | 0.5 | 5 | 4.0 | 50 | 0.740 | [0.604, 0.841] |
+| quadrature_repeated | 1.0 | 3 | 4.0 | 50 | 0.800 | [0.670, 0.888] |
+| quadrature_repeated | 1.0 | 5 | 4.0 | 50 | 0.860 | [0.738, 0.930] |
 
 Interpretation:
 
 - The deterministic implementation removes Monte Carlo approximation from the corrected p-value calculation. The simulation still uses random synthetic datasets, but the selective p-values are computed by fixed quadrature and dynamic programming.
-- The first deterministic run gives the same qualitative story as before: naive post-selection inference is badly anti-conservative, while corrected transcript methods do not show inflation in this small run.
-- The power numbers are directionally encouraging, especially for \(\tau=0.5\), but the confidence intervals are wide because `10` repetitions is only a smoke run.
-- A larger deterministic run with the full grid was too slow interactively. The next engineering step is to optimize/cut the deterministic grid before using these results as paper-grade evidence.
+- The optimized deterministic run gives the same qualitative story as before: naive post-selection inference is badly anti-conservative, while corrected transcript methods are far closer to the intended 5% level.
+- At `p = 50`, some corrected repeated-transcript Type I estimates are above 0.05 in this `50`-rep run, but the confidence intervals are still wide. This should be treated as a screening run, not final calibration evidence.
+- The power numbers are directionally encouraging: repeated deterministic transcripts improve over sample splitting at effect sizes `3.0` and `4.0` in several settings.
+- The next paper-grade check should use more repetitions and possibly a slightly larger quadrature grid after one more runtime pass.
 
 Generated result tables:
 
