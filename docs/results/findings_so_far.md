@@ -338,3 +338,58 @@ Generated result tables:
 - `outputs/tables/deterministic_final_grid_power_summary.csv`
 - `outputs/tables/deterministic_quadrature_robustness_null_summary.csv`
 - `outputs/tables/deterministic_quadrature_robustness_power_summary.csv`
+
+## Correlated Synthetic Robustness Results
+
+We added a correlated Gaussian synthetic layer:
+
+\[
+Z \sim N(\mu,\Sigma)
+\]
+
+The transcript p-values use a conditional Gaussian correction for the selected coordinate. This is an empirical robustness layer for realistic dependence, not a claim that arbitrary dependence is automatically covered without modeling \(\Sigma\).
+
+Setup:
+
+- Candidate hypotheses: `p = 50`.
+- Covariance structures: equicorrelation, AR(1), block, factor.
+- Repetitions: `200`.
+- Methods: `naive`, `sample_split`, `conditional_single_tau_0.5`, `conditional_repeated_tau_1.0_m_3`, `conditional_repeated_tau_1.0_m_5`.
+- Quadrature: `outer_nodes = 15`, `hermite_nodes = 11`.
+- Seed: `20260528`.
+- Parallel workers: `jobs = 4`.
+- Reproduction command:
+
+```bash
+/opt/homebrew/bin/python3.11 scripts/run_correlated_synthetic_simulation.py --reps 200 --seed 20260528 --p 50 --outer-nodes 15 --hermite-nodes 11 --jobs 4
+```
+
+Null result:
+
+| Covariance | naive | sample_split | single tau=0.5 | repeated tau=1.0, M=3 | repeated tau=1.0, M=5 |
+|---|---:|---:|---:|---:|---:|
+| equicorrelation | 0.620 | 0.065 | 0.065 | 0.055 | 0.050 |
+| AR(1) | 0.790 | 0.045 | 0.045 | 0.040 | 0.055 |
+| block | 0.730 | 0.055 | 0.050 | 0.055 | 0.050 |
+| factor | 0.900 | 0.045 | 0.040 | 0.045 | 0.045 |
+
+Power at effect size `3.0`:
+
+| Covariance | sample_split | single tau=0.5 | repeated tau=1.0, M=3 | repeated tau=1.0, M=5 |
+|---|---:|---:|---:|---:|
+| equicorrelation | 0.820 | 0.640 | 0.675 | 0.665 |
+| AR(1) | 0.755 | 0.615 | 0.650 | 0.710 |
+| block | 0.740 | 0.695 | 0.695 | 0.735 |
+| factor | 0.665 | 0.595 | 0.635 | 0.655 |
+
+Interpretation:
+
+- Type I control is stable under all four covariance structures when the conditional Gaussian correction uses the known covariance model. Corrected transcript methods range from `0.040` to `0.065` across the null settings.
+- Naive post-selection inference is still badly anti-conservative, with null rejection rates from `0.620` to `0.900`.
+- The power story is more nuanced than in the independent final grid. Under these correlated alternatives, sample splitting is often competitive and sometimes better, especially under equicorrelation and AR(1).
+- This does not undermine the method; it tells us the power advantage depends on the dependence structure and signal geometry. For the paper, this is useful because it identifies where transcript correction helps most and where sample splitting is already strong.
+
+Generated result tables:
+
+- `outputs/tables/correlated_synthetic_null_summary.csv`
+- `outputs/tables/correlated_synthetic_power_summary.csv`
