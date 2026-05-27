@@ -1,4 +1,4 @@
-"""Simulation tools for selective inference after AI-assisted hypothesis selection."""
+"""Simulation tools for post-selection inference after data-dependent hypothesis selection."""
 
 __all__ = [
     "data",

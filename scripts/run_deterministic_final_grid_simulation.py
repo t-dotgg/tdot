@@ -21,7 +21,6 @@ from selective_inference_sim.deterministic_experiments import (
 )
 from selective_inference_sim.summaries import summarize_rejection_rates
 
-
 TAU_VALUES = (0.5, 1.0)
 TRANSCRIPT_COUNTS = (3, 5)
 FINAL_SINGLE_TAU_VALUES = (0.5,)

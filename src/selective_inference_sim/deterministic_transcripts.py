@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from math import factorial
 
 import numpy as np
@@ -48,7 +48,7 @@ def _validate_quadrature_inputs(
         raise ValueError("hermite_nodes must be at least 5")
 
 
-@lru_cache(maxsize=None)
+@cache
 def _standard_normal_expectation_nodes(
     node_count: int,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
@@ -59,7 +59,7 @@ def _standard_normal_expectation_nodes(
     )
 
 
-@lru_cache(maxsize=None)
+@cache
 def _legendre_nodes(node_count: int) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     nodes, weights = leggauss(node_count)
     return nodes.astype(np.float64), weights.astype(np.float64)

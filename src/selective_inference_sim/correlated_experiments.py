@@ -15,15 +15,14 @@ from selective_inference_sim.correlated_gaussian import (
     factor_covariance,
 )
 from selective_inference_sim.deterministic_experiments import (
-    _split_repetition_counts,
     _spawn_child_seeds,
+    _split_repetition_counts,
 )
 from selective_inference_sim.deterministic_transcripts import (
     randomized_transcript_conditional_quadrature_p_value,
     repeated_transcript_conditional_quadrature_p_value,
 )
 from selective_inference_sim.gaussian_stats import make_mean_vector
-from selective_inference_sim.randomized_experiments import _draw_split_statistics
 from selective_inference_sim.randomized_transcripts import (
     GaussianInferenceResult,
     gaussian_naive_inference,
@@ -31,7 +30,6 @@ from selective_inference_sim.randomized_transcripts import (
     select_randomized_transcript,
 )
 from selective_inference_sim.repeated_transcripts import select_repeated_randomized_transcripts
-
 
 DEFAULT_SINGLE_TAU_VALUES = (0.5,)
 DEFAULT_REPEATED_CONFIGS = ((1.0, 3), (1.0, 5))

@@ -5,5 +5,4 @@ __pycache__/
 .cache/
 .matplotlib-cache/
 *.egg-info/
-outputs/tables/*.csv
-outputs/figures/*.png
+outputs/

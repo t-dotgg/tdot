@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "selective-inference-sim"
 version = "0.1.0"
-description = "Simulation framework for valid inference after LLM-assisted hypothesis generation."
+description = "Simulation framework for valid post-selection inference after data-dependent hypothesis generation."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -34,3 +34,6 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*.py" = ["E402"]
