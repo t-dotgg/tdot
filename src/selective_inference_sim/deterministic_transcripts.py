@@ -193,6 +193,32 @@ def _integrate_standard_normal_weighted(
     return float(half_width * np.dot(weights, values))
 
 
+def _integrate_conditional_gaussian_weighted(
+    lower: float,
+    upper: float,
+    *,
+    conditional_mean: float,
+    conditional_sd: float,
+    node_count: int,
+    weight_function,
+) -> float:
+    if conditional_sd <= 0.0:
+        raise ValueError("conditional_sd must be positive")
+    standardized_lower = (lower - conditional_mean) / conditional_sd
+    standardized_upper = (upper - conditional_mean) / conditional_sd
+
+    def standardized_weight(standardized_value: float) -> float:
+        candidate_value = conditional_mean + conditional_sd * standardized_value
+        return weight_function(float(candidate_value))
+
+    return _integrate_standard_normal_weighted(
+        standardized_lower,
+        standardized_upper,
+        node_count=node_count,
+        weight_function=standardized_weight,
+    )
+
+
 def randomized_transcript_quadrature_p_value(
     statistics: NDArray[np.float64],
     *,
@@ -238,6 +264,68 @@ def randomized_transcript_quadrature_p_value(
     p_value = float(np.clip(numerator / denominator, 0.0, 1.0))
     return DeterministicPValueResult(
         method="randomized_transcript_quadrature",
+        p_value=p_value,
+        selected_index=selected_index,
+        numerator=numerator,
+        denominator=denominator,
+        outer_nodes=outer_nodes,
+        hermite_nodes=hermite_nodes,
+    )
+
+
+def randomized_transcript_conditional_quadrature_p_value(
+    statistics: NDArray[np.float64],
+    *,
+    selected_index: int,
+    tau: float,
+    conditional_mean: float,
+    conditional_sd: float,
+    outer_nodes: int = 41,
+    hermite_nodes: int = 31,
+    integration_bound: float = 8.0,
+) -> DeterministicPValueResult:
+    _validate_quadrature_inputs(
+        statistics,
+        selected_index=selected_index,
+        tau=tau,
+        outer_nodes=outer_nodes,
+        hermite_nodes=hermite_nodes,
+    )
+    if conditional_sd <= 0.0:
+        raise ValueError("conditional_sd must be positive")
+
+    def weight_function(candidate_value: float) -> float:
+        candidate = statistics.copy()
+        candidate[selected_index] = candidate_value
+        return _single_transcript_selection_probability(
+            candidate,
+            selected_index=selected_index,
+            tau=tau,
+            hermite_nodes=hermite_nodes,
+        )
+
+    lower = conditional_mean - float(integration_bound) * conditional_sd
+    upper = conditional_mean + float(integration_bound) * conditional_sd
+    observed = float(statistics[selected_index])
+    denominator = _integrate_conditional_gaussian_weighted(
+        lower,
+        upper,
+        conditional_mean=conditional_mean,
+        conditional_sd=conditional_sd,
+        node_count=outer_nodes,
+        weight_function=weight_function,
+    )
+    numerator = _integrate_conditional_gaussian_weighted(
+        max(observed, lower),
+        upper,
+        conditional_mean=conditional_mean,
+        conditional_sd=conditional_sd,
+        node_count=outer_nodes,
+        weight_function=weight_function,
+    )
+    p_value = float(np.clip(numerator / denominator, 0.0, 1.0))
+    return DeterministicPValueResult(
+        method="randomized_transcript_conditional_quadrature",
         p_value=p_value,
         selected_index=selected_index,
         numerator=numerator,
@@ -299,6 +387,75 @@ def repeated_transcript_quadrature_p_value(
     p_value = float(np.clip(numerator / denominator, 0.0, 1.0))
     return DeterministicPValueResult(
         method="repeated_transcript_quadrature",
+        p_value=p_value,
+        selected_index=selected_index,
+        numerator=numerator,
+        denominator=denominator,
+        outer_nodes=outer_nodes,
+        hermite_nodes=hermite_nodes,
+    )
+
+
+def repeated_transcript_conditional_quadrature_p_value(
+    statistics: NDArray[np.float64],
+    *,
+    selected_index: int,
+    tau: float,
+    transcript_count: int,
+    conditional_mean: float,
+    conditional_sd: float,
+    outer_nodes: int = 31,
+    hermite_nodes: int = 25,
+    integration_bound: float = 8.0,
+) -> DeterministicPValueResult:
+    _validate_quadrature_inputs(
+        statistics,
+        selected_index=selected_index,
+        tau=tau,
+        outer_nodes=outer_nodes,
+        hermite_nodes=hermite_nodes,
+    )
+    if transcript_count < 1:
+        raise ValueError("transcript_count must be at least 1")
+    if conditional_sd <= 0.0:
+        raise ValueError("conditional_sd must be positive")
+
+    def weight_function(candidate_value: float) -> float:
+        candidate = statistics.copy()
+        candidate[selected_index] = candidate_value
+        probabilities = single_transcript_winner_probabilities(
+            candidate,
+            tau=tau,
+            hermite_nodes=hermite_nodes,
+        )
+        return plurality_selection_probability(
+            probabilities,
+            selected_index=selected_index,
+            transcript_count=transcript_count,
+        )
+
+    lower = conditional_mean - float(integration_bound) * conditional_sd
+    upper = conditional_mean + float(integration_bound) * conditional_sd
+    observed = float(statistics[selected_index])
+    denominator = _integrate_conditional_gaussian_weighted(
+        lower,
+        upper,
+        conditional_mean=conditional_mean,
+        conditional_sd=conditional_sd,
+        node_count=outer_nodes,
+        weight_function=weight_function,
+    )
+    numerator = _integrate_conditional_gaussian_weighted(
+        max(observed, lower),
+        upper,
+        conditional_mean=conditional_mean,
+        conditional_sd=conditional_sd,
+        node_count=outer_nodes,
+        weight_function=weight_function,
+    )
+    p_value = float(np.clip(numerator / denominator, 0.0, 1.0))
+    return DeterministicPValueResult(
+        method="repeated_transcript_conditional_quadrature",
         p_value=p_value,
         selected_index=selected_index,
         numerator=numerator,

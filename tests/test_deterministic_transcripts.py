@@ -6,8 +6,10 @@ from selective_inference_sim.deterministic_transcripts import (
     GaussianInferenceResult,
     _single_transcript_selection_probability,
     plurality_selection_probability,
+    randomized_transcript_conditional_quadrature_p_value,
     randomized_transcript_quadrature_inference,
     randomized_transcript_quadrature_p_value,
+    repeated_transcript_conditional_quadrature_p_value,
     repeated_transcript_quadrature_inference,
     repeated_transcript_quadrature_p_value,
     single_transcript_winner_probabilities,
@@ -96,6 +98,29 @@ def test_randomized_transcript_quadrature_p_value_is_bounded():
     assert result.numerator <= result.denominator
 
 
+def test_randomized_conditional_quadrature_matches_standard_normal_case():
+    statistics = np.array([1.1, 0.2, -0.4], dtype=np.float64)
+
+    standard = randomized_transcript_quadrature_p_value(
+        statistics,
+        selected_index=0,
+        tau=1.0,
+        outer_nodes=31,
+        hermite_nodes=25,
+    )
+    conditional = randomized_transcript_conditional_quadrature_p_value(
+        statistics,
+        selected_index=0,
+        tau=1.0,
+        conditional_mean=0.0,
+        conditional_sd=1.0,
+        outer_nodes=31,
+        hermite_nodes=25,
+    )
+
+    assert conditional.p_value == pytest.approx(standard.p_value)
+
+
 def test_repeated_transcript_quadrature_p_value_is_bounded():
     statistics = np.array([1.1, 0.2, -0.4], dtype=np.float64)
 
@@ -110,6 +135,27 @@ def test_repeated_transcript_quadrature_p_value_is_bounded():
 
     assert isinstance(result, DeterministicPValueResult)
     assert result.method == "repeated_transcript_quadrature"
+    assert 0.0 <= result.p_value <= 1.0
+    assert result.denominator > 0.0
+    assert result.numerator <= result.denominator
+
+
+def test_repeated_conditional_quadrature_p_value_is_bounded():
+    statistics = np.array([1.1, 0.2, -0.4], dtype=np.float64)
+
+    result = repeated_transcript_conditional_quadrature_p_value(
+        statistics,
+        selected_index=0,
+        tau=1.0,
+        transcript_count=3,
+        conditional_mean=0.1,
+        conditional_sd=0.9,
+        outer_nodes=25,
+        hermite_nodes=21,
+    )
+
+    assert isinstance(result, DeterministicPValueResult)
+    assert result.method == "repeated_transcript_conditional_quadrature"
     assert 0.0 <= result.p_value <= 1.0
     assert result.denominator > 0.0
     assert result.numerator <= result.denominator
