@@ -204,3 +204,67 @@ Generated result tables:
 
 - `outputs/tables/repeated_transcript_null_summary.csv`
 - `outputs/tables/repeated_transcript_power_summary.csv`
+
+## Deterministic 2B/3B First Results
+
+We implemented the non-Monte-Carlo versions of option 2B and option 3B.
+
+Setup:
+
+- Statistic model: independent Gaussian z-statistics.
+- Option 2B: one randomized transcript, with deterministic quadrature p-values.
+- Option 3B: repeated randomized transcripts, with deterministic quadrature plus dynamic programming over plurality counts.
+- Transcript noise: \(\tau \in \{0.5, 1.0\}\).
+- Repeated transcript counts: \(M \in \{3,5\}\).
+- Repetitions: `10`.
+- Seed: `20260527`.
+- Quadrature: `outer_nodes = 15`, `hermite_nodes = 11`.
+- Reproduction command:
+
+```bash
+/opt/homebrew/bin/python3.11 scripts/run_deterministic_transcript_simulation.py --reps 10 --seed 20260527 --outer-nodes 15 --hermite-nodes 11
+```
+
+Headline null result at `p = 50`:
+
+| Method | Tau | Transcripts | Reps | Empirical Type I error | 95% simulation CI |
+|---|---:|---:|---:|---:|---:|
+| naive | NA | NA | 10 | 0.900 | [0.596, 0.982] |
+| sample_split | NA | NA | 10 | 0.100 | [0.018, 0.404] |
+| quadrature_single | 0.5 | 1 | 10 | 0.000 | [0.000, 0.278] |
+| quadrature_single | 1.0 | 1 | 10 | 0.000 | [0.000, 0.278] |
+| quadrature_repeated | 0.5 | 3 | 10 | 0.000 | [0.000, 0.278] |
+| quadrature_repeated | 0.5 | 5 | 10 | 0.000 | [0.000, 0.278] |
+| quadrature_repeated | 1.0 | 3 | 10 | 0.100 | [0.018, 0.404] |
+| quadrature_repeated | 1.0 | 5 | 10 | 0.000 | [0.000, 0.278] |
+
+Headline power result at `p = 50`:
+
+| Method | Tau | Transcripts | Effect size | Reps | Rejection rate | 95% simulation CI |
+|---|---:|---:|---:|---:|---:|---:|
+| sample_split | NA | NA | 3.0 | 10 | 0.100 | [0.018, 0.404] |
+| quadrature_single | 0.5 | 1 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
+| quadrature_single | 1.0 | 1 | 3.0 | 10 | 0.300 | [0.108, 0.603] |
+| quadrature_repeated | 0.5 | 3 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
+| quadrature_repeated | 0.5 | 5 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
+| quadrature_repeated | 1.0 | 3 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
+| quadrature_repeated | 1.0 | 5 | 3.0 | 10 | 0.500 | [0.237, 0.763] |
+| sample_split | NA | NA | 4.0 | 10 | 0.700 | [0.397, 0.892] |
+| quadrature_single | 0.5 | 1 | 4.0 | 10 | 1.000 | [0.722, 1.000] |
+| quadrature_single | 1.0 | 1 | 4.0 | 10 | 0.900 | [0.596, 0.982] |
+| quadrature_repeated | 0.5 | 3 | 4.0 | 10 | 1.000 | [0.722, 1.000] |
+| quadrature_repeated | 0.5 | 5 | 4.0 | 10 | 1.000 | [0.722, 1.000] |
+| quadrature_repeated | 1.0 | 3 | 4.0 | 10 | 0.900 | [0.596, 0.982] |
+| quadrature_repeated | 1.0 | 5 | 4.0 | 10 | 1.000 | [0.722, 1.000] |
+
+Interpretation:
+
+- The deterministic implementation removes Monte Carlo approximation from the corrected p-value calculation. The simulation still uses random synthetic datasets, but the selective p-values are computed by fixed quadrature and dynamic programming.
+- The first deterministic run gives the same qualitative story as before: naive post-selection inference is badly anti-conservative, while corrected transcript methods do not show inflation in this small run.
+- The power numbers are directionally encouraging, especially for \(\tau=0.5\), but the confidence intervals are wide because `10` repetitions is only a smoke run.
+- A larger deterministic run with the full grid was too slow interactively. The next engineering step is to optimize/cut the deterministic grid before using these results as paper-grade evidence.
+
+Generated result tables:
+
+- `outputs/tables/deterministic_transcript_null_summary.csv`
+- `outputs/tables/deterministic_transcript_power_summary.csv`
