@@ -111,7 +111,7 @@ def main() -> None:
 
     power_results = run_randomized_transcript_power_experiment(
         p=50,
-        effect_sizes=(0.0, 0.25, 0.5, 0.75, 1.0),
+        effect_sizes=(0.0, 1.0, 2.0, 3.0, 4.0),
         tau_values=tau_values,
         reps=args.reps,
         alpha=args.alpha,

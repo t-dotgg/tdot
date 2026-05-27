@@ -91,3 +91,57 @@ The next contribution should try to beat plain sample splitting while keeping va
 3. Compare `naive`, `sample_split`, and `randomized_transcript` on Type I error and power.
 
 This is more promising for a statistics paper than simply applying online FDR, because it targets the core selective-inference problem and may recover power beyond the holdout baseline.
+
+## Randomized Transcript First Results
+
+We implemented the option 2 randomized-transcript experiment using a Gaussian z-statistic abstraction.
+
+Setup:
+
+- Statistic model: independent Gaussian z-statistics.
+- Selector transcript: \(R_j = Z_j + \eta_j\), with \(\eta_j \sim N(0,\tau^2)\).
+- Corrected method: conditional Monte Carlo selective p-value conditioning on the selected index and observed non-selected statistics.
+- Comparison methods: `naive`, `sample_split`, and `randomized_transcript`.
+- Candidate hypotheses for the headline comparison: `p = 50`.
+- Repetitions: `200`.
+- Seed: `20260526`.
+- Reproduction command:
+
+```bash
+/opt/homebrew/bin/python3.11 scripts/run_randomized_transcript_simulation.py --reps 200 --seed 20260526 --target-acceptances 500 --batch-size 5000 --max-draws 500000
+```
+
+Headline null result at `p = 50`:
+
+| Method | Tau | Reps | Empirical Type I error | 95% Monte Carlo CI |
+|---|---:|---:|---:|---:|
+| naive | NA | 200 | 0.915 | [0.868, 0.946] |
+| sample_split | NA | 200 | 0.085 | [0.054, 0.132] |
+| randomized_transcript | 0.5 | 200 | 0.060 | [0.035, 0.102] |
+| randomized_transcript | 1.0 | 200 | 0.065 | [0.038, 0.108] |
+| randomized_transcript | 2.0 | 200 | 0.045 | [0.024, 0.083] |
+
+Headline power result at `p = 50`:
+
+| Method | Tau | Effect size | Reps | Rejection rate | 95% Monte Carlo CI |
+|---|---:|---:|---:|---:|---:|
+| sample_split | NA | 3.0 | 200 | 0.370 | [0.306, 0.439] |
+| randomized_transcript | 0.5 | 3.0 | 200 | 0.465 | [0.397, 0.534] |
+| randomized_transcript | 1.0 | 3.0 | 200 | 0.350 | [0.287, 0.418] |
+| randomized_transcript | 2.0 | 3.0 | 200 | 0.205 | [0.155, 0.266] |
+| sample_split | NA | 4.0 | 200 | 0.675 | [0.607, 0.736] |
+| randomized_transcript | 0.5 | 4.0 | 200 | 0.720 | [0.654, 0.778] |
+| randomized_transcript | 1.0 | 4.0 | 200 | 0.635 | [0.566, 0.699] |
+| randomized_transcript | 2.0 | 4.0 | 200 | 0.325 | [0.264, 0.393] |
+
+Interpretation:
+
+- The randomized-transcript correction is close to nominal under the global null, while the naive method remains severely anti-conservative.
+- At smaller transcript noise (`tau = 0.5`), randomized transcript inference shows preliminary power improvement over sample splitting at stronger effects.
+- Larger transcript noise (`tau = 2.0`) is more conservative and loses power.
+- These are preliminary `200`-rep results. The next paper-grade run should use more repetitions and a larger conditional Monte Carlo budget.
+
+Generated result tables:
+
+- `outputs/tables/randomized_transcript_null_summary.csv`
+- `outputs/tables/randomized_transcript_power_summary.csv`
