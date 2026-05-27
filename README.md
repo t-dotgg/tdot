@@ -14,3 +14,5 @@ Expected outputs:
 - `outputs/tables/power.csv`
 - `outputs/figures/null_type1_by_p.png`
 - `outputs/figures/power_by_effect.png`
+
+Summary CSV files include Wilson 95% Monte Carlo confidence intervals for rejection-rate estimates.

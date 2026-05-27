@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from selective_inference_sim.experiments import run_null_experiment, run_power_experiment
+from selective_inference_sim.summaries import summarize_rejection_rates
 
 
 def _plot_rate(
@@ -28,7 +29,20 @@ def _plot_rate(
     fig, ax = plt.subplots(figsize=(7, 4.5))
     for method, group in summary.groupby("method"):
         group = group.sort_values(x_column)
-        ax.plot(group[x_column], group[y_column], marker="o", label=method)
+        ci_low_column = f"{y_column}_ci_low"
+        ci_high_column = f"{y_column}_ci_high"
+        yerr = [
+            group[y_column] - group[ci_low_column],
+            group[ci_high_column] - group[y_column],
+        ]
+        ax.errorbar(
+            group[x_column],
+            group[y_column],
+            yerr=yerr,
+            marker="o",
+            capsize=3,
+            label=method,
+        )
     ax.axhline(0.05, color="black", linestyle="--", linewidth=1, label="nominal 0.05")
     ax.set_xlabel(x_column)
     ax.set_ylabel(ylabel)
@@ -61,11 +75,10 @@ def main() -> None:
     )
     null_results.to_csv(tables_dir / "null_type1.csv", index=False)
 
-    null_summary = (
-        null_results.groupby(["method", "p"], as_index=False).agg(
-            type1_error=("rejected", "mean"),
-            mean_p_value=("p_value", "mean"),
-        )
+    null_summary = summarize_rejection_rates(
+        null_results,
+        group_columns=("method", "p"),
+        rate_column="type1_error",
     )
     null_summary.to_csv(tables_dir / "null_type1_summary.csv", index=False)
 
@@ -79,11 +92,10 @@ def main() -> None:
     )
     power_results.to_csv(tables_dir / "power.csv", index=False)
 
-    power_summary = (
-        power_results.groupby(["method", "effect_size"], as_index=False).agg(
-            power=("rejected", "mean"),
-            mean_p_value=("p_value", "mean"),
-        )
+    power_summary = summarize_rejection_rates(
+        power_results,
+        group_columns=("method", "effect_size"),
+        rate_column="power",
     )
     power_summary.to_csv(tables_dir / "power_summary.csv", index=False)
 
