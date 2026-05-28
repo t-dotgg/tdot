@@ -67,6 +67,43 @@ Correlated Gaussian tuning and robustness experiment:
 python scripts/run_correlated_tuning_simulation.py --reps 200 --seed 20260529 --p 50 --outer-nodes 15 --hermite-nodes 11 --jobs 4 --single-taus 0.25,0.5,1.0 --repeated-taus 0.25,0.5,1.0 --transcript-counts 3,5
 ```
 
+Direct GDC/TCGA semi-synthetic workflow:
+
+```bash
+python scripts/prepare_gdc_tcga_expression.py \
+  --project TCGA-BRCA \
+  --sample-type "Primary Tumor" \
+  --write-filter-json data/raw/gdc/tcga_brca_star_counts_filter.json \
+  --write-manifest-url data/raw/gdc/tcga_brca_star_counts_manifest_url.txt \
+  --write-metadata-url data/raw/gdc/tcga_brca_star_counts_metadata_url.txt
+```
+
+After downloading the manifest, metadata TSV, and STAR-Counts files from GDC, build a
+log2(TPM + 1) expression matrix:
+
+```bash
+python scripts/prepare_gdc_tcga_expression.py \
+  --sample-sheet data/raw/gdc/tcga_brca_metadata.tsv \
+  --download-dir data/raw/gdc/tcga_brca_star_counts \
+  --output data/processed/tcga_brca_expression_top500.csv \
+  --top-variable-genes 500 \
+  --file-id-column file_id \
+  --file-name-column file_name \
+  --sample-id-column cases.0.samples.0.submitter_id
+```
+
+Run the first semi-synthetic selective-inference pilot:
+
+```bash
+python scripts/run_gdc_semisynthetic_simulation.py \
+  --expression-matrix data/processed/tcga_brca_expression_top500.csv \
+  --p 50 \
+  --reps 200 \
+  --effect-sizes 0.0,2.0,3.0,4.0 \
+  --shrinkage 0.2 \
+  --seed 20260530
+```
+
 The curated numerical summary is in `docs/results/simulation_results.md`.
 
 ## Current Findings

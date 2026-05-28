@@ -6,3 +6,5 @@ __pycache__/
 .matplotlib-cache/
 *.egg-info/
 outputs/
+data/raw/
+data/processed/

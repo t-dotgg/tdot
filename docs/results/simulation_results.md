@@ -139,6 +139,51 @@ is a boundary condition for the manuscript: transcript correction is most useful
 increases power without losing selective validity, and correlated alternatives need
 careful tuning or additional theory.
 
+## Direct GDC/TCGA Semi-Synthetic Pipeline
+
+The direct-GDC semi-synthetic pipeline is now in place as the next validation layer.
+This is not yet a completed statistical result. It is the reproducible machinery for
+using official TCGA/GDC RNA-seq expression data instead of a toy benchmark mirror.
+
+Data source:
+
+- Official source: NCI Genomic Data Commons.
+- Initial project: `TCGA-BRCA`.
+- Sample type: `Primary Tumor`.
+- Data type: `Gene Expression Quantification`.
+- Workflow type: `STAR - Counts`.
+- Expression value used by the parser: `tpm_unstranded`, transformed as `log2(TPM + 1)`.
+
+Workflow:
+
+1. Create the official GDC filter JSON, manifest URL, and metadata URL.
+2. Download STAR-Counts files with the GDC Data Transfer Tool.
+3. Download the matching GDC metadata TSV from the generated API URL.
+4. Build a samples-by-genes expression matrix.
+5. Estimate a shrunk real gene-gene correlation matrix.
+6. Run semi-synthetic Gaussian-statistic experiments using that real correlation
+   structure.
+
+Pilot command:
+
+```bash
+python scripts/run_gdc_semisynthetic_simulation.py \
+  --expression-matrix data/processed/tcga_brca_expression_top500.csv \
+  --p 50 \
+  --reps 200 \
+  --effect-sizes 0.0,2.0,3.0,4.0 \
+  --shrinkage 0.2 \
+  --seed 20260530
+```
+
+Smoke-test status:
+
+- The official GDC manifest query for `TCGA-BRCA` Primary Tumor STAR-Counts returned
+  `1111` released files.
+- A tiny end-to-end smoke test downloaded six open STAR-Counts files from GDC, built a
+  `6 x 5` expression matrix, and ran a one-repetition semi-synthetic check.
+- This smoke test only verifies the pipeline; it is not a statistical validation result.
+
 ## Assessment
 
 The results are reported with their design limits. The independent-design results show a
