@@ -1,53 +1,55 @@
 # Selective Inference After Adaptive Hypothesis Generation
 
-This repository contains simulation code, tests, and theory notes for valid
-post-selection inference after data-dependent hypothesis generation. The motivating
-problem is simple: if a hypothesis is chosen after inspecting exploratory summaries, an
-ordinary p-value for that selected hypothesis is generally not valid unless the
-selection step is accounted for.
+This repository contains theory notes and simulation code for valid inference after an
+LLM-assisted workflow has helped choose a hypothesis from data. The central problem is
+that ordinary p-values are not calibrated when the same exploratory evidence is used
+both to choose a hypothesis and to test it.
 
-The project treats hypothesis generation as a black-box selection procedure and studies
-when selected-hypothesis p-values remain calibrated. The implementation compares
-naive post-selection testing with sample splitting, randomized transcript corrections,
-repeated randomized transcripts, deterministic quadrature p-values, and correlated
-Gaussian robustness checks.
+The project treats prompts, code output, plots, model responses, and analyst choices as
+one black-box selection procedure. The main theorem shows that selected-hypothesis
+p-values can be valid if the workflow only sees a controlled randomized transcript and
+the final test conditions on the induced selection event. The simulations then test the
+theorem's Gaussian and semi-synthetic consequences.
 
-## Main Contributions
+## Main Ideas
 
-- A reproducible simulation framework for post-selection inference after adaptive
-  hypothesis choice.
-- Baseline experiments measuring Type I error inflation for naive selected
-  p-values.
-- Holdout inference routines for arbitrary black-box selection.
-- Randomized transcript procedures that condition on the selection event and can recover
-  power relative to plain sample splitting in independent Gaussian designs.
-- Deterministic quadrature implementations for one-transcript and repeated-transcript
-  selective p-values.
-- Robustness experiments for correlated Gaussian test statistics with covariance-aware
-  conditional corrections.
+- Naive selected p-values can be severely anti-conservative.
+- Sample splitting controls Type I error by separating selection from inference, but
+  uses only part of the data for the final test.
+- Randomized transcript methods condition on the selection event and can recover some
+  rejection efficiency while preserving selected-hypothesis validity.
+- The main theorem does not require modeling the internal language model; it requires
+  modeling the information made available to the black-box selector.
+- In correlated designs, selected-hypothesis rejection and recovery of the planted
+  signal are different endpoints. The stricter scientific metric is the joint event:
+  select the planted signal and reject it.
 
 ## Repository Layout
 
 ```text
-src/selective_inference_sim/   Core simulation and inference library
+src/selective_inference_sim/   Core simulation and inference routines
 scripts/                       Reproducible experiment entry points
-tests/                         Unit tests for statistical and numerical routines
-docs/theory/                   Theorem statements and derivations
-docs/results/                  Curated simulation summaries
+tests/                         Unit tests for statistics, summaries, and CLIs
+docs/theory/                   Theorem notes and derivations
+docs/results/                  Curated simulation summaries and interpretation
 ```
 
-Generated tables and figures are written to `outputs/`, which is intentionally ignored
-by git.
+Generated data, tables, figures, and cache directories are ignored by git. The curated
+results summary is tracked in `docs/results/simulation_results.md`.
 
 ## Installation
+
+The package requires Python 3.10 or newer.
 
 ```bash
 python -m pip install -e ".[dev]"
 ```
 
-The package requires Python 3.10 or newer.
+## Reproducing Experiments
 
-## Reproducing Results
+The main theoretical statement is in
+`docs/theory/main_llm_selective_inference_theorem.md`. The older theorem notes give the
+holdout baseline and special randomized-transcript cases.
 
 Baseline sample-splitting experiment:
 
@@ -58,16 +60,35 @@ python scripts/run_baseline_simulation.py --reps 1000 --seed 20260526
 Deterministic transcript final grid:
 
 ```bash
-python scripts/run_deterministic_final_grid_simulation.py --reps 1000 --robustness-reps 200 --seed 20260527 --outer-nodes 15 --hermite-nodes 11 --robust-outer-nodes 25 --robust-hermite-nodes 17 --jobs 4
+python scripts/run_deterministic_final_grid_simulation.py \
+  --reps 1000 \
+  --robustness-reps 200 \
+  --seed 20260527 \
+  --outer-nodes 15 \
+  --hermite-nodes 11 \
+  --robust-outer-nodes 25 \
+  --robust-hermite-nodes 17 \
+  --jobs 4
 ```
 
-Correlated Gaussian tuning and robustness experiment:
+Correlated Gaussian tuning grid:
 
 ```bash
-python scripts/run_correlated_tuning_simulation.py --reps 200 --seed 20260529 --p 50 --outer-nodes 15 --hermite-nodes 11 --jobs 4 --single-taus 0.25,0.5,1.0 --repeated-taus 0.25,0.5,1.0 --transcript-counts 3,5
+python scripts/run_correlated_tuning_simulation.py \
+  --reps 200 \
+  --seed 20260529 \
+  --p 50 \
+  --outer-nodes 15 \
+  --hermite-nodes 11 \
+  --jobs 4 \
+  --single-taus 0.25,0.5,1.0 \
+  --repeated-taus 0.25,0.5,1.0 \
+  --transcript-counts 3,5
 ```
 
-Direct GDC/TCGA semi-synthetic workflow:
+## TCGA/GDC Semi-Synthetic Workflow
+
+First create GDC query artifacts for TCGA-BRCA Primary Tumor STAR-Counts:
 
 ```bash
 python scripts/prepare_gdc_tcga_expression.py \
@@ -89,34 +110,64 @@ python scripts/prepare_gdc_tcga_expression.py \
   --top-variable-genes 500 \
   --file-id-column file_id \
   --file-name-column file_name \
-  --sample-id-column cases.0.samples.0.submitter_id
+  --sample-id-column cases.0.samples.0.submitter_id \
+  --duplicate-sample-policy first_file_id
 ```
 
-Run the first semi-synthetic selective-inference pilot:
+Run a semi-synthetic selective-inference experiment:
 
 ```bash
 python scripts/run_gdc_semisynthetic_simulation.py \
   --expression-matrix data/processed/tcga_brca_expression_top500.csv \
+  --output-dir outputs/tables/gdc_semisynthetic \
   --p 50 \
-  --reps 200 \
+  --reps 1000 \
   --effect-sizes 0.0,2.0,3.0,4.0 \
   --shrinkage 0.2 \
-  --seed 20260530
+  --seed 20260531 \
+  --single-taus 0.5 \
+  --repeated-configs 0.5:3,1.0:3 \
+  --outer-nodes 15 \
+  --hermite-nodes 11
 ```
 
-The curated numerical summary is in `docs/results/simulation_results.md`.
+The runner writes raw results plus summaries for null rejection, selected-hypothesis
+rejection, selection accuracy, and true-signal rejection. It also writes the historical
+`gdc_semisynthetic_power_summary.csv` filename for compatibility; the clearer current
+name is `gdc_semisynthetic_selected_rejection_summary.csv`.
+
+Run the GDC robustness grid across candidate-set sizes, shrinkage levels, and seeds:
+
+```bash
+python scripts/run_gdc_robustness_grid.py \
+  --expression-matrix data/processed/tcga_brca_expression_top500.csv \
+  --output-dir outputs/tables/gdc_robustness \
+  --p-values 25,50,100 \
+  --shrinkages 0.1,0.2,0.5 \
+  --seeds 20260601,20260602,20260603 \
+  --reps 300 \
+  --effect-sizes 0.0,2.0,3.0 \
+  --single-taus 0.5 \
+  --repeated-configs 0.5:3,1.0:3 \
+  --outer-nodes 15 \
+  --hermite-nodes 11 \
+  --jobs 3
+```
 
 ## Current Findings
 
-The deterministic final-grid experiment gives the main independent-design result. In an
-independent Gaussian design with 50 candidate hypotheses, naive selected p-values reject
-under the null more than 90% of the time at a nominal 5% level. The corrected transcript
-methods remain near the intended Type I error level in this grid and show higher power
-than plain sample splitting in the independent Gaussian designs tested here.
+The simulations consistently show that naive post-selection p-values are invalid after
+adaptive hypothesis choice. Sample splitting and the transcript corrections remain near
+the target Type I error in the reported grids.
 
-Correlated Gaussian experiments preserve Type I error control when the conditional
-correction uses the covariance model. The power advantage over sample splitting is
-design-dependent.
+The main theorem explains why this is the right target: validity is for the selected
+hypothesis, conditional on the information exposed through the randomized transcript.
+The independent Gaussian experiments show a clear selected-hypothesis power gain for
+the transcript corrections over plain sample splitting. The correlated and GDC-based
+experiments are more nuanced: transcript methods can raise selected-hypothesis
+rejection rates, but the scientific interpretation depends on whether the selected
+hypothesis is the planted signal. For those designs, the headline comparison should use
+the joint true-signal rejection metric rather than selected-hypothesis rejection alone.
 
 ## Verification
 
@@ -134,8 +185,7 @@ python -m ruff check .
 
 ## Status
 
-This is a research codebase intended to support manuscript development. The current
-results support the independent Gaussian simulations most directly. The covariance-aware
-correlated simulations show Type I error control in the reported grid, but the power
-behavior still needs sharper theory. These results do not establish dominance over
-sample splitting.
+This is a research codebase supporting manuscript development. The current results
+combine a general black-box selective-inference theorem with Gaussian, correlated, and
+GDC semi-synthetic simulation evidence. Claims about power are design-dependent and
+should distinguish selected-target inference from planted-signal recovery.
