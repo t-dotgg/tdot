@@ -1,0 +1,285 @@
+# Main Theorem: Selective Inference After LLM-Assisted Hypothesis Generation
+
+## Goal
+
+This theorem formalizes the central claim of the project:
+
+> If an LLM-assisted analyst only sees a randomized transcript of the data, then
+> p-values for LLM-selected hypotheses can be made valid by conditioning on the
+> transcript-induced selection event.
+
+The theorem treats the LLM, prompts, code output, plots, and analyst choices as one
+possibly randomized black-box selector. The result does not require modeling the
+internal language model. It requires modeling what information the selector was allowed
+to see.
+
+## Setup
+
+Let \(Z\) denote the vector of statistics computed from the data. The candidate null
+hypotheses are
+
+\[
+H_j,\qquad j=1,\ldots,p.
+\]
+
+For each hypothesis \(H_j\), let \(V_j = v_j(Z)\) be the scalar statistic used to test
+\(H_j\), and let \(C_j = c_j(Z)\) be the statistic we condition on to remove nuisance
+parameters. Assume that under \(H_j\), the conditional null law
+
+\[
+V_j \mid C_j=c
+\]
+
+has known continuous density
+
+\[
+f_{j,0}(v \mid c).
+\]
+
+The LLM-assisted analyst does not observe unrestricted raw data. Instead, the analyst
+observes a randomized transcript
+
+\[
+\mathcal T = \mathcal T(Z, \xi),
+\]
+
+where \(\xi\) is transcript randomization independent of the data. The transcript may
+include noisy summaries, randomized plots, code output, previous p-values, prompt
+history, and LLM responses. It may be generated interactively, as long as the full
+interaction protocol is fixed before final inference.
+
+The final selected hypothesis is
+
+\[
+\widehat j = A(\mathcal T, U),
+\]
+
+where \(A\) is an arbitrary black-box analyst/LLM selection rule and \(U\) is any
+additional algorithmic randomness independent of \(Z\) conditional on the transcript
+protocol.
+
+For a candidate value \(v\) of the selected statistic and a fixed conditioning value
+\(c\), define
+
+\[
+w_j(v;c)
+=
+\Pr_{\xi,U}\{\widehat j=j \mid V_j=v, C_j=c\}.
+\]
+
+This is the probability, over transcript and selector randomness only, that the
+LLM-assisted workflow selects hypothesis \(j\) when the test statistic is set to \(v\)
+and the conditioning statistic is held fixed at \(c\).
+
+## Selective P-Value
+
+For a one-sided alternative where larger \(V_j\) is more significant, define
+
+\[
+p_j^{\mathrm{sel}}
+=
+\frac{
+  \int_{V_j^{obs}}^\infty f_{j,0}(v \mid C_j^{obs}) w_j(v; C_j^{obs})\,dv
+}{
+  \int_{-\infty}^{\infty} f_{j,0}(v \mid C_j^{obs}) w_j(v; C_j^{obs})\,dv
+}.
+\]
+
+The denominator is the probability that the black-box transcript workflow would have
+selected \(j\), conditional on \(C_j=C_j^{obs}\), under the null law for \(H_j\).
+
+## Theorem
+
+All statements below are understood in the regular conditional sense when \(C_j\) is
+continuous.
+
+Assume:
+
+1. The hypothesis-generation protocol is fixed before final inference.
+2. The analyst/LLM selection rule only uses the randomized transcript \(\mathcal T\)
+   and independent algorithmic randomness \(U\).
+3. For each selected \(j\), the conditional null density \(f_{j,0}(v \mid c)\) is
+   correctly specified.
+4. The selection weight \(w_j(v;c)\) is correctly computed or represented exactly.
+5. The denominator in \(p_j^{\mathrm{sel}}\) is positive.
+
+Then, for every fixed \(j\) such that \(H_j\) is true,
+
+\[
+\Pr_{H_j}\left\{
+  p_j^{\mathrm{sel}} \le \alpha
+  \mid C_j=C_j^{obs}, \widehat j=j
+\right\}
+\le \alpha
+\qquad \text{for all } \alpha \in [0,1].
+\]
+
+If the conditional null law is continuous, then the p-value is exactly uniform:
+
+\[
+p_j^{\mathrm{sel}}
+\mid
+\{C_j=C_j^{obs}, \widehat j=j, H_j\}
+\sim \mathrm{Unif}(0,1).
+\]
+
+Consequently, if \(\mathcal J_0\) is the set of true null hypotheses, the
+selected-hypothesis p-value controls selective Type I error:
+
+\[
+\Pr\left\{
+  p_{\widehat j}^{\mathrm{sel}} \le \alpha,\ \widehat j \in \mathcal J_0
+\right\}
+\le
+\alpha\,\Pr\{\widehat j\in\mathcal J_0\}.
+\]
+
+Equivalently, when \(\Pr\{\widehat j\in\mathcal J_0\}>0\),
+
+\[
+\Pr\left\{
+  p_{\widehat j}^{\mathrm{sel}} \le \alpha
+  \mid \widehat j \in \mathcal J_0
+\right\}
+\le \alpha,
+\]
+
+so the reported selected p-value is valid conditional on the selected hypothesis being
+a true null.
+
+## Proof
+
+Fix a candidate hypothesis \(j\) and condition on \(C_j=c\). Under \(H_j\), the
+conditional density of \(V_j\) is \(f_{j,0}(v\mid c)\).
+
+The event \(\widehat j=j\) depends on \(V_j\) through the randomized transcript and the
+black-box selection rule. For a fixed candidate value \(v\), the probability of this
+selection event is exactly
+
+\[
+w_j(v;c)
+=
+\Pr_{\xi,U}\{\widehat j=j \mid V_j=v, C_j=c\}.
+\]
+
+Therefore, by Bayes' rule, the conditional density of \(V_j\) given both \(C_j=c\) and
+\(\widehat j=j\) is
+
+\[
+g_j(v\mid c,\widehat j=j)
+=
+\frac{
+  f_{j,0}(v\mid c)w_j(v;c)
+}{
+  \int f_{j,0}(s\mid c)w_j(s;c)\,ds
+}.
+\]
+
+The selective p-value is the upper-tail probability of \(V_j^{obs}\) under this exact
+conditional density:
+
+\[
+p_j^{\mathrm{sel}}
+=
+\int_{V_j^{obs}}^\infty g_j(v\mid C_j^{obs},\widehat j=j)\,dv.
+\]
+
+By the probability integral transform, this tail probability is uniform under the
+conditional null distribution when the law is continuous. If the law has atoms or a
+conservative randomized implementation is used, the same argument gives
+superuniformity. Hence
+
+\[
+\Pr_{H_j}\{p_j^{\mathrm{sel}}\le\alpha
+\mid C_j=C_j^{obs},\widehat j=j\}
+\le \alpha.
+\]
+
+Since the argument holds for every fixed \(j\), it also holds for the random selected
+hypothesis \(\widehat j\) by conditioning on \(\widehat j=j\) and averaging over
+possible selected hypotheses.
+
+## Gaussian Corollary
+
+Suppose
+
+\[
+Z \sim N(\mu,\Sigma),
+\]
+
+with known positive-definite covariance \(\Sigma\). For testing \(H_j:\mu_j=\mu_j^0\),
+take \(V_j=Z_j\) and \(C_j=Z_{-j}\), provided the selected-null conditional law is
+known after conditioning. This holds, for example, when the nuisance mean entering the
+conditional Gaussian law is specified by the model or removed by sufficient
+conditioning. Under \(H_j\),
+
+\[
+Z_j \mid Z_{-j}=z_{-j}
+\sim
+N(m_j(z_{-j}), s_j^2),
+\]
+
+where \(m_j\) and \(s_j^2\) are the usual conditional Gaussian mean and variance under
+the null. The selective p-value becomes
+
+\[
+p_j^{\mathrm{sel}}
+=
+\frac{
+  \int_{Z_j^{obs}}^\infty
+  \phi_{m_j,s_j}(v)w_j(v;z_{-j})\,dv
+}{
+  \int_{-\infty}^{\infty}
+  \phi_{m_j,s_j}(v)w_j(v;z_{-j})\,dv
+}.
+\]
+
+This is the formula implemented by the deterministic quadrature routines for correlated
+Gaussian and GDC semi-synthetic experiments.
+
+## Randomized Transcript Corollary
+
+For a single noisy transcript
+
+\[
+R_k = Z_k + \eta_k,\qquad \eta_k\sim N(0,\tau^2),
+\]
+
+with selector
+
+\[
+\widehat j=\arg\max_k R_k,
+\]
+
+the selection weight is
+
+\[
+w_j(v;z_{-j})
+=
+\Pr_{\eta}\{v+\eta_j \ge z_k+\eta_k\ \text{for all } k\ne j\}.
+\]
+
+For repeated transcripts with plurality aggregation, \(w_j(v;z_{-j})\) is the
+probability that the plurality rule returns \(j\) after integrating over all transcript
+noise draws. The same theorem applies because repeated transcripts are still just one
+randomized black-box selection event.
+
+## What This Theorem Does and Does Not Prove
+
+This theorem proves Type I control for the selected hypothesis under the specified
+protocol. It supports the core paper claim:
+
+> LLM-assisted hypothesis generation can be treated as black-box selection, and valid
+> p-values are possible if the LLM only sees a controlled randomized transcript and the
+> final p-value conditions on the induced selection event.
+
+It does not prove validity when:
+
+- the LLM sees unrestricted raw data that is not included in the modeled transcript;
+- the analyst changes the protocol after seeing preliminary results;
+- the covariance or conditional null law is misspecified;
+- numerical quadrature or Monte Carlo error is ignored;
+- the goal is FDR control over many selected hypotheses rather than one selected
+  hypothesis.
+
+These are extensions or limitations, not failures of the theorem.
