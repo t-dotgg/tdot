@@ -86,3 +86,59 @@ def test_gdc_semisynthetic_runner_writes_summary_tables(tmp_path):
     assert (output_dir / "gdc_semisynthetic_null_summary.csv").exists()
     assert (output_dir / "gdc_semisynthetic_power_summary.csv").exists()
     assert (output_dir / "gdc_semisynthetic_selection_summary.csv").exists()
+
+
+def test_gdc_robustness_grid_runner_writes_summary_tables(tmp_path):
+    matrix = pd.DataFrame(
+        {
+            "gene_a": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+            "gene_b": [5.0, 4.0, 3.0, 2.0, 1.0, 0.0],
+            "gene_c": [1.0, 1.4, 0.8, 1.7, 0.9, 1.9],
+            "gene_d": [2.0, 2.2, 2.1, 2.4, 2.3, 2.5],
+        },
+        index=pd.Index([f"s{i}" for i in range(6)], name="sample_id"),
+    )
+    matrix_path = tmp_path / "expression.csv"
+    output_dir = tmp_path / "tables"
+    matrix.to_csv(matrix_path)
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_gdc_robustness_grid.py",
+            "--expression-matrix",
+            str(matrix_path),
+            "--output-dir",
+            str(output_dir),
+            "--p-values",
+            "3",
+            "--shrinkages",
+            "0.3",
+            "--seeds",
+            "321,322",
+            "--reps",
+            "1",
+            "--effect-sizes",
+            "0.0,1.5",
+            "--single-taus",
+            "0.5",
+            "--repeated-configs",
+            "0.5:3",
+            "--outer-nodes",
+            "7",
+            "--hermite-nodes",
+            "5",
+        ],
+        check=True,
+    )
+
+    assert (output_dir / "gdc_robustness_results.csv").exists()
+    assert (output_dir / "gdc_robustness_null_summary_by_config.csv").exists()
+    assert (output_dir / "gdc_robustness_power_summary_by_config.csv").exists()
+    assert (output_dir / "gdc_robustness_selection_summary_by_config.csv").exists()
+
+    power_summary = pd.read_csv(
+        output_dir / "gdc_robustness_power_summary_by_config.csv"
+    )
+    assert set(power_summary["grid_p"]) == {3}
+    assert set(power_summary["grid_shrinkage"]) == {0.3}

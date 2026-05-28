@@ -348,6 +348,69 @@ Interpretation:
   stronger claim is that they can recover power in realistic correlated expression
   settings while preserving selective validity.
 
+## Direct GDC/TCGA Robustness Grid
+
+The robustness grid checks whether the full-sample GDC result survives changes in the
+number of candidate hypotheses, the empirical-correlation shrinkage level, and the
+simulation seed.
+
+Setup:
+
+- Data source: same `1106 x 500` TCGA-BRCA expression matrix as the full-sample run.
+- Candidate hypotheses: `p = 25, 50, 100`.
+- Shrinkage: `0.1`, `0.2`, `0.5`.
+- Seeds: `20260601`, `20260602`, `20260603`.
+- Repetitions: `300` per seed, so `900` repetitions per `p`/shrinkage cell.
+- Effect sizes: `0.0`, `2.0`, `3.0`.
+- Quadrature: `outer_nodes = 15`, `hermite_nodes = 11`.
+
+Command:
+
+```bash
+python scripts/run_gdc_robustness_grid.py \
+  --expression-matrix data/processed/tcga_brca_expression_full1111_top500.csv \
+  --output-dir outputs/tables/gdc_robustness_full1111_grid \
+  --p-values 25,50,100 \
+  --shrinkages 0.1,0.2,0.5 \
+  --seeds 20260601,20260602,20260603 \
+  --reps 300 \
+  --effect-sizes 0.0,2.0,3.0 \
+  --single-taus 0.5 \
+  --repeated-configs 0.5:3,1.0:3 \
+  --outer-nodes 15 \
+  --hermite-nodes 11 \
+  --jobs 3
+```
+
+Compact result for the strongest transcript setting, `repeated_tau_0.5_m_3`:
+
+| p | shrinkage | naive Type I | sample Type I | repeated Type I | sample power, effect 2 | repeated power, effect 2 | sample power, effect 3 | repeated power, effect 3 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 25 | 0.1 | 0.556 | 0.054 | 0.053 | 0.431 | 0.607 | 0.812 | 0.884 |
+| 25 | 0.2 | 0.597 | 0.053 | 0.048 | 0.374 | 0.487 | 0.827 | 0.849 |
+| 25 | 0.5 | 0.672 | 0.053 | 0.064 | 0.418 | 0.299 | 0.817 | 0.719 |
+| 50 | 0.1 | 0.798 | 0.050 | 0.051 | 0.362 | 0.496 | 0.756 | 0.810 |
+| 50 | 0.2 | 0.798 | 0.040 | 0.051 | 0.328 | 0.406 | 0.756 | 0.802 |
+| 50 | 0.5 | 0.870 | 0.047 | 0.053 | 0.307 | 0.281 | 0.740 | 0.672 |
+| 100 | 0.1 | 0.927 | 0.047 | 0.059 | 0.301 | 0.412 | 0.721 | 0.769 |
+| 100 | 0.2 | 0.954 | 0.042 | 0.051 | 0.277 | 0.342 | 0.691 | 0.731 |
+| 100 | 0.5 | 0.961 | 0.056 | 0.042 | 0.272 | 0.199 | 0.693 | 0.593 |
+
+Interpretation:
+
+- Type I control is stable across the robustness grid. Across all nine `p`/shrinkage
+  cells, sample splitting ranges from `0.040` to `0.056`, and `repeated_tau_0.5_m_3`
+  ranges from `0.042` to `0.064`.
+- Naive inference becomes worse as the candidate set grows: Type I ranges from `0.556`
+  at `p=25`, shrinkage `0.1`, to `0.961` at `p=100`, shrinkage `0.5`.
+- The `repeated_tau_0.5_m_3` power gain over sample splitting is stable for shrinkage
+  `0.1` and `0.2` across all tested `p` values. At effect `2.0`, the gains range from
+  `+0.066` to `+0.176`; at effect `3.0`, they range from `+0.022` to `+0.072`.
+- At stronger shrinkage `0.5`, the transcript method loses power relative to sample
+  splitting. This is an important boundary condition: randomized transcript inference
+  is not uniformly dominant, and the manuscript should state that power depends on how
+  the real-data correlation model is regularized.
+
 ## Assessment
 
 The results are reported with their design limits. The independent-design results show a
