@@ -24,7 +24,7 @@ Setup:
 - Gaussian linear synthetic data.
 - Pearson correlation test for each candidate feature.
 - Nominal level `alpha = 0.05`.
-- Sample size `n = 80`.
+- Sample size `n = 100`.
 - Monte Carlo repetitions `1000`.
 - Random seed `20260526`.
 
@@ -32,26 +32,25 @@ Under the global null, the naive method is strongly anti-conservative:
 
 | Method | Candidate hypotheses | Reps | Empirical Type I error | 95% simulation CI |
 |---|---:|---:|---:|---:|
-| naive | 5 | 1000 | 0.216 | [0.192, 0.243] |
-| naive | 10 | 1000 | 0.397 | [0.367, 0.428] |
-| naive | 25 | 1000 | 0.747 | [0.719, 0.773] |
-| naive | 50 | 1000 | 0.923 | [0.905, 0.938] |
-| naive | 100 | 1000 | 0.987 | [0.978, 0.992] |
-| sample_split | 5 | 1000 | 0.044 | [0.033, 0.059] |
-| sample_split | 10 | 1000 | 0.042 | [0.031, 0.056] |
-| sample_split | 25 | 1000 | 0.048 | [0.036, 0.063] |
-| sample_split | 50 | 1000 | 0.040 | [0.030, 0.054] |
-| sample_split | 100 | 1000 | 0.067 | [0.053, 0.084] |
+| naive | 5 | 1000 | 0.217 | [0.193, 0.244] |
+| naive | 10 | 1000 | 0.411 | [0.381, 0.442] |
+| naive | 25 | 1000 | 0.746 | [0.718, 0.772] |
+| naive | 50 | 1000 | 0.925 | [0.907, 0.940] |
+| naive | 100 | 1000 | 0.992 | [0.984, 0.996] |
+| sample_split | 5 | 1000 | 0.049 | [0.037, 0.064] |
+| sample_split | 10 | 1000 | 0.047 | [0.036, 0.062] |
+| sample_split | 25 | 1000 | 0.051 | [0.039, 0.066] |
+| sample_split | 50 | 1000 | 0.047 | [0.036, 0.062] |
+| sample_split | 100 | 1000 | 0.035 | [0.025, 0.048] |
 
-The naive method rejects the global null in 98.7% of simulations with 100 candidate
+The naive method rejects the global null in 99.2% of simulations with 100 candidate
 hypotheses, despite a nominal 5% target. Sample splitting remains close to the intended
 level because final testing uses data not used for selection.
 
 ## Deterministic Transcript Final Grid
 
 The deterministic transcript implementation computes selected-hypothesis p-values by
-quadrature rather than by conditional Monte Carlo. The final grid focuses on the most
-important candidate methods:
+quadrature rather than by conditional Monte Carlo. The final grid reports:
 
 - `sample_split`
 - `quadrature_single_tau_0.5`
@@ -97,9 +96,11 @@ Quadrature robustness:
 | quadrature_repeated_tau_1.0_m_3 | 0.040 | 0.040 | 0.585 | 0.575 |
 | quadrature_repeated_tau_1.0_m_5 | 0.045 | 0.045 | 0.580 | 0.575 |
 
-The leading independent-design method is currently `quadrature_repeated_tau_1.0_m_3`.
-It controls Type I error in the main grid and gives the highest power at effect sizes
-`3.0` and `4.0`.
+The repeated-transcript quadrature methods have higher observed power than the other
+corrected methods in this independent-design grid. Both repeated configurations control
+Type I error in the main grid and exceed sample-splitting power at effect sizes `3.0`
+and `4.0`. The small differences between `M=3` and `M=5` are descriptive Monte Carlo
+results and do not identify a single preferred configuration.
 
 ## Correlated Gaussian Robustness
 
@@ -123,7 +124,7 @@ Null rejection rates from the tuning grid:
 | equicorrelation | 0.660 | 0.035 | 0.025-0.045 |
 | factor | 0.850 | 0.045 | 0.045-0.065 |
 
-Power at effect size `3.0` for two leading repeated-transcript candidates:
+Power at effect size `3.0` for two repeated-transcript candidates:
 
 | Covariance | sample_split | repeated tau=0.5, M=3 | repeated tau=1.0, M=5 |
 |---|---:|---:|---:|
@@ -132,16 +133,16 @@ Power at effect size `3.0` for two leading repeated-transcript candidates:
 | equicorrelation | 0.830 | 0.755 | 0.755 |
 | factor | 0.675 | 0.660 | 0.660 |
 
-The corrected methods maintain Type I control across these covariance structures, but
-their power advantage over sample splitting is not universal. This is an important
-boundary condition for the manuscript: transcript correction is most compelling when it
-recovers power without sacrificing selective validity, and correlated alternatives need
+The corrected methods maintain Type I control across these covariance structures in this
+simulation grid, but their power advantage over sample splitting is not universal. This
+is a boundary condition for the manuscript: transcript correction is most useful when it
+increases power without losing selective validity, and correlated alternatives need
 careful tuning or additional theory.
 
 ## Assessment
 
-The findings are promising. The independent-design results show a clear methodological
-gain over sample splitting, while the correlated-design results are honest about where
-that gain weakens. The next manuscript-grade step is to sharpen the theorem and
-simulation design around the conditions under which transcript correction improves power
-relative to holdout inference.
+The results are reported with their design limits. The independent-design results show a
+gain over sample splitting in the tested settings, while the correlated-design results
+show where that gain weakens. The next step is to sharpen the theorem and simulation
+design around the conditions under which transcript correction improves power relative
+to holdout inference.

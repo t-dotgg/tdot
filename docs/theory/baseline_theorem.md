@@ -2,13 +2,13 @@
 
 ## Setup
 
-Let \(D = (D_E, D_I)\), where \(D_E\) is an exploration sample and \(D_I\) is an independent inference sample. An AI-assisted analyst observes a transcript \(T_E\) computed only from \(D_E\), then selects a hypothesis
+Let \(D = (D_E, D_I)\), where \(D_E\) is an exploration sample and \(D_I\) is an independent inference sample. A selection procedure observes a transcript \(T_E\) computed only from \(D_E\), then selects a hypothesis
 
 \[
 \widehat{H} = A(T_E, U),
 \]
 
-where \(A\) may be stochastic, interactive, prompt-sensitive, or proprietary, and \(U\) denotes algorithmic randomness independent of \(D_I\).
+where \(A\) may be stochastic and \(U\) denotes algorithmic randomness independent of \(D_I\).
 
 For any fixed hypothesis \(h\), suppose the inference-sample test returns a p-value \(p_h(D_I)\) satisfying
 
@@ -34,7 +34,7 @@ is valid conditional on the selected hypothesis:
 
 ## Proof
 
-Condition on the event \(\widehat{H}=h\). Because \(\widehat{H}\) is measurable with respect to the exploration transcript and the AI randomness, and because \(D_I\) is independent of both \(D_E\) and \(U\), the inference sample remains independent of the selection event. Therefore, conditional on \(\widehat{H}=h\), the random variable \(p_h(D_I)\) has the same null validity guarantee as it would have had if \(h\) were fixed before seeing any data:
+Condition on the event \(\widehat{H}=h\). Because \(\widehat{H}\) is measurable with respect to the exploration transcript and the selector randomness, and because \(D_I\) is independent of both \(D_E\) and \(U\), the inference sample remains independent of the selection event. Therefore, conditional on \(\widehat{H}=h\), the random variable \(p_h(D_I)\) has the same null validity guarantee as it would have had if \(h\) were fixed before seeing any data:
 
 \[
 \Pr_h\{p_h(D_I) \le \alpha \mid \widehat{H}=h\}
@@ -46,6 +46,6 @@ Since this holds for every selected hypothesis \(h\), it also holds for \(\wideh
 
 ## Interpretation
 
-This theorem is deliberately simple. It says that any LLM-assisted hypothesis generator can be treated as a black-box selector if its data access is restricted to an exploration sample and final inference is performed on an untouched inference sample.
+This theorem treats the hypothesis generator as a black-box selector. The conclusion requires that selection only uses the exploration sample and that final inference uses an independent inference sample.
 
-The theorem is a baseline, not the final methodological contribution. Its weakness is statistical inefficiency: only part of the data is used for final inference. The next methodological target is to recover power through randomized transcripts, data carving, or sequential error-control methods.
+The cost is statistical inefficiency: only part of the data is used for final inference. Randomized transcripts and related data-carving methods aim to recover some of that lost power while accounting for selection.

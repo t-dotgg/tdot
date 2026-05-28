@@ -4,7 +4,7 @@
 
 Let \(Z = (Z_1,\ldots,Z_p)\) be independent Gaussian test statistics. To test the selected hypothesis \(H_j: \mu_j = 0\), condition on the observed non-selected statistics \(Z_{-j}=z_{-j}\).
 
-The AI-facing transcript is randomized:
+The selector observes a randomized transcript:
 
 \[
 R_k = Z_k + \eta_k,\qquad \eta_k \sim N(0,\tau^2),
@@ -66,4 +66,4 @@ If the conditional distribution is computed exactly, \(p_{\mathrm{rt}}\) is unif
 \Pr_{H_{\widehat j}}\{p_{\mathrm{rt}}\le \alpha \mid \widehat j\} \le \alpha.
 \]
 
-The implemented Monte Carlo p-value approximates this target. Simulation reports should include enough accepted conditional draws to make Monte Carlo error small relative to the rejection-rate confidence intervals.
+The implemented Monte Carlo p-value approximates this target. Simulation reports need enough accepted conditional draws to make Monte Carlo error small relative to the rejection-rate confidence intervals.
