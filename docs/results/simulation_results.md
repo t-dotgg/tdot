@@ -141,9 +141,10 @@ careful tuning or additional theory.
 
 ## Direct GDC/TCGA Semi-Synthetic Pipeline
 
-The direct-GDC semi-synthetic pipeline is now in place as the next validation layer.
-This is not yet a completed statistical result. It is the reproducible machinery for
-using official TCGA/GDC RNA-seq expression data instead of a toy benchmark mirror.
+The direct-GDC semi-synthetic pipeline is now in place as the real-data validation
+layer. It uses official TCGA/GDC RNA-seq expression data instead of a toy benchmark
+mirror, then injects semi-synthetic effects into Gaussian statistics with a real
+gene-gene correlation structure.
 
 Data source:
 
@@ -258,6 +259,94 @@ Interpretation:
   splitting rejects `0.705`, while `repeated_tau_0.5_m_3` rejects `0.795`.
 - This is still a pilot, not a final paper-grade result. The next step is a larger run
   with more samples, more repetitions, and a narrowed method grid.
+
+## Direct GDC/TCGA Full-Sample Semi-Synthetic Run
+
+The larger direct-GDC run uses the full official TCGA-BRCA Primary Tumor STAR-Counts
+manifest downloaded locally. The manifest contained `1111` files. Five TCGA sample IDs
+had duplicate STAR-count files, so the preprocessing used the deterministic
+`first_file_id` policy and retained `1106` unique samples.
+
+Setup:
+
+- Data source: official NCI GDC `TCGA-BRCA` Primary Tumor STAR-Counts.
+- Matrix: `1106 x 500`, top `500` variable protein-coding genes by log2(TPM + 1).
+- Candidate hypotheses per simulation: `p = 50`.
+- Repetitions: `1000`.
+- Effect sizes: `0.0`, `2.0`, `3.0`, `4.0`.
+- Covariance: shrunk empirical gene-gene correlation with shrinkage `0.2`.
+- Seed: `20260531`.
+- Quadrature: `outer_nodes = 15`, `hermite_nodes = 11`.
+
+Command:
+
+```bash
+python scripts/prepare_gdc_tcga_expression.py \
+  --sample-sheet data/raw/gdc/tcga_brca_metadata.tsv \
+  --download-dir data/raw/gdc/tcga_brca_star_counts_subset \
+  --output data/processed/tcga_brca_expression_full1111_top500.csv \
+  --top-variable-genes 500 \
+  --file-id-column file_id \
+  --file-name-column file_name \
+  --sample-id-column cases.0.samples.0.submitter_id \
+  --duplicate-sample-policy first_file_id
+
+python scripts/run_gdc_semisynthetic_simulation.py \
+  --expression-matrix data/processed/tcga_brca_expression_full1111_top500.csv \
+  --output-dir outputs/tables/gdc_semisynthetic_full1111_reps1000 \
+  --p 50 \
+  --reps 1000 \
+  --effect-sizes 0.0,2.0,3.0,4.0 \
+  --shrinkage 0.2 \
+  --seed 20260531 \
+  --single-taus 0.5 \
+  --repeated-configs 0.5:3,1.0:3 \
+  --outer-nodes 15 \
+  --hermite-nodes 11
+```
+
+Null result:
+
+| Method | Reps | Empirical Type I error | 95% simulation CI |
+|---|---:|---:|---:|
+| naive | 1000 | 0.821 | [0.796, 0.844] |
+| sample_split | 1000 | 0.054 | [0.042, 0.070] |
+| single_tau_0.5 | 1000 | 0.048 | [0.036, 0.063] |
+| repeated_tau_0.5_m_3 | 1000 | 0.051 | [0.039, 0.066] |
+| repeated_tau_1.0_m_3 | 1000 | 0.038 | [0.028, 0.052] |
+
+Power result:
+
+| Method | Effect 2.0 | Effect 3.0 | Effect 4.0 |
+|---|---:|---:|---:|
+| sample_split | 0.337 | 0.729 | 0.964 |
+| single_tau_0.5 | 0.339 | 0.715 | 0.912 |
+| repeated_tau_0.5_m_3 | 0.423 | 0.794 | 0.959 |
+| repeated_tau_1.0_m_3 | 0.419 | 0.724 | 0.905 |
+
+Selection accuracy:
+
+| Method | Effect 2.0 | Effect 3.0 | Effect 4.0 |
+|---|---:|---:|---:|
+| sample_split | 0.478 | 0.802 | 0.971 |
+| single_tau_0.5 | 0.359 | 0.700 | 0.910 |
+| repeated_tau_0.5_m_3 | 0.473 | 0.794 | 0.957 |
+| repeated_tau_1.0_m_3 | 0.410 | 0.709 | 0.901 |
+
+Interpretation:
+
+- The full-sample GDC result confirms the main validity pattern at larger scale:
+  naive post-selection inference is severely anti-conservative, with Type I error
+  `0.821` under a nominal `0.05` target.
+- The corrected methods remain near nominal Type I error. The strongest current
+  transcript setting, `repeated_tau_0.5_m_3`, has Type I error `0.051`.
+- `repeated_tau_0.5_m_3` shows a clear intermediate-effect power gain over sample
+  splitting: `0.423` versus `0.337` at effect `2.0`, and `0.794` versus `0.729` at
+  effect `3.0`.
+- At the largest effect, sample splitting is slightly higher (`0.964` versus `0.959`),
+  so the current story is not that randomized transcripts dominate everywhere. The
+  stronger claim is that they can recover power in realistic correlated expression
+  settings while preserving selective validity.
 
 ## Assessment
 

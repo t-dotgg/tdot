@@ -119,6 +119,15 @@ def main() -> None:
     parser.add_argument("--file-id-column", default="File ID")
     parser.add_argument("--file-name-column", default="File Name")
     parser.add_argument("--sample-id-column", default="Sample ID")
+    parser.add_argument(
+        "--duplicate-sample-policy",
+        choices=("error", "first_file_id"),
+        default="error",
+        help=(
+            "How to handle multiple files for one sample ID. "
+            "first_file_id keeps the lexicographically first file_id per sample."
+        ),
+    )
     args = parser.parse_args()
 
     filters = make_star_counts_filter(project=args.project, sample_type=args.sample_type)
@@ -145,6 +154,7 @@ def main() -> None:
         file_id_column=args.file_id_column,
         file_name_column=args.file_name_column,
         sample_id_column=args.sample_id_column,
+        duplicate_sample_policy=args.duplicate_sample_policy,
     )
     matrix = build_expression_matrix(
         records,

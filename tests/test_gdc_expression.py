@@ -142,3 +142,51 @@ def test_file_records_from_gdc_sample_sheet_finds_gdc_client_download_paths(tmp_
     records = file_records_from_gdc_sample_sheet(sample_sheet, download_dir=download_dir)
 
     assert records == [("TCGA-XX-0001-01A", downloaded_file)]
+
+
+def test_file_records_from_gdc_sample_sheet_rejects_duplicate_sample_ids_by_default(
+    tmp_path,
+):
+    download_dir = tmp_path / "gdc"
+    for file_id in ("file-uuid-1", "file-uuid-2"):
+        downloaded_file = download_dir / file_id / "counts.tsv"
+        downloaded_file.parent.mkdir(parents=True)
+        downloaded_file.write_text("placeholder")
+    sample_sheet = tmp_path / "sample_sheet.tsv"
+    pd.DataFrame(
+        {
+            "File ID": ["file-uuid-1", "file-uuid-2"],
+            "File Name": ["counts.tsv", "counts.tsv"],
+            "Sample ID": ["TCGA-XX-0001-01A", "TCGA-XX-0001-01A"],
+        }
+    ).to_csv(sample_sheet, sep="\t", index=False)
+
+    with pytest.raises(ValueError, match="duplicate sample_id"):
+        file_records_from_gdc_sample_sheet(sample_sheet, download_dir=download_dir)
+
+
+def test_file_records_from_gdc_sample_sheet_keeps_first_file_id_for_duplicates(
+    tmp_path,
+):
+    download_dir = tmp_path / "gdc"
+    lower_file = download_dir / "file-uuid-1" / "counts.tsv"
+    higher_file = download_dir / "file-uuid-2" / "counts.tsv"
+    for downloaded_file in (lower_file, higher_file):
+        downloaded_file.parent.mkdir(parents=True)
+        downloaded_file.write_text("placeholder")
+    sample_sheet = tmp_path / "sample_sheet.tsv"
+    pd.DataFrame(
+        {
+            "File ID": ["file-uuid-2", "file-uuid-1"],
+            "File Name": ["counts.tsv", "counts.tsv"],
+            "Sample ID": ["TCGA-XX-0001-01A", "TCGA-XX-0001-01A"],
+        }
+    ).to_csv(sample_sheet, sep="\t", index=False)
+
+    records = file_records_from_gdc_sample_sheet(
+        sample_sheet,
+        download_dir=download_dir,
+        duplicate_sample_policy="first_file_id",
+    )
+
+    assert records == [("TCGA-XX-0001-01A", lower_file)]

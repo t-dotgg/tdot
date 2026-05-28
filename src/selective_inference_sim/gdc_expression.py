@@ -91,12 +91,23 @@ def file_records_from_gdc_sample_sheet(
     file_id_column: str = "File ID",
     file_name_column: str = "File Name",
     sample_id_column: str = "Sample ID",
+    duplicate_sample_policy: str = "error",
 ) -> list[tuple[str, Path]]:
+    if duplicate_sample_policy not in {"error", "first_file_id"}:
+        raise ValueError(
+            "duplicate_sample_policy must be one of: error, first_file_id"
+        )
     sample_sheet = pd.read_csv(sample_sheet_path, sep="\t")
     required = {file_id_column, file_name_column, sample_id_column}
     missing = sorted(required.difference(sample_sheet.columns))
     if missing:
         raise ValueError(f"sample sheet missing required columns: {missing}")
+
+    if duplicate_sample_policy == "first_file_id":
+        sample_sheet = sample_sheet.sort_values(
+            by=[sample_id_column, file_id_column, file_name_column],
+            kind="mergesort",
+        )
 
     download_dir = Path(download_dir)
     records: list[tuple[str, Path]] = []
@@ -104,6 +115,8 @@ def file_records_from_gdc_sample_sheet(
     for row in sample_sheet.to_dict("records"):
         sample_id = str(row[sample_id_column])
         if sample_id in seen_samples:
+            if duplicate_sample_policy == "first_file_id":
+                continue
             raise ValueError(f"duplicate sample_id in sample sheet: {sample_id}")
         seen_samples.add(sample_id)
 
