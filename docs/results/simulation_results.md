@@ -184,6 +184,81 @@ Smoke-test status:
   `6 x 5` expression matrix, and ran a one-repetition semi-synthetic check.
 - This smoke test only verifies the pipeline; it is not a statistical validation result.
 
+## Direct GDC/TCGA Semi-Synthetic Pilot
+
+The first real-GDC pilot used a subset of official TCGA-BRCA Primary Tumor STAR-Counts
+files because the local machine did not have enough free disk space for the full 1111-file
+download.
+
+Setup:
+
+- Downloaded samples: `200`.
+- Matrix: top `500` variable protein-coding genes by log2(TPM + 1).
+- Candidate hypotheses per simulation: `p = 50`.
+- Repetitions: `200`.
+- Effect sizes: `0.0`, `2.0`, `3.0`, `4.0`.
+- Covariance: shrunk empirical gene-gene correlation with shrinkage `0.2`.
+- Seed: `20260530`.
+- Quadrature: `outer_nodes = 15`, `hermite_nodes = 11`.
+
+Command:
+
+```bash
+python scripts/run_gdc_semisynthetic_simulation.py \
+  --expression-matrix data/processed/tcga_brca_expression_subset200_top500.csv \
+  --output-dir outputs/tables/gdc_semisynthetic_subset200 \
+  --p 50 \
+  --reps 200 \
+  --effect-sizes 0.0,2.0,3.0,4.0 \
+  --shrinkage 0.2 \
+  --seed 20260530 \
+  --single-taus 0.5 \
+  --repeated-configs 0.5:3,1.0:3 \
+  --outer-nodes 15 \
+  --hermite-nodes 11
+```
+
+Null result:
+
+| Method | Reps | Empirical Type I error | 95% simulation CI |
+|---|---:|---:|---:|
+| naive | 200 | 0.845 | [0.788, 0.889] |
+| sample_split | 200 | 0.065 | [0.038, 0.108] |
+| single_tau_0.5 | 200 | 0.040 | [0.020, 0.077] |
+| repeated_tau_0.5_m_3 | 200 | 0.040 | [0.020, 0.077] |
+| repeated_tau_1.0_m_3 | 200 | 0.065 | [0.038, 0.108] |
+
+Power result:
+
+| Method | Effect 2.0 | Effect 3.0 | Effect 4.0 |
+|---|---:|---:|---:|
+| sample_split | 0.330 | 0.705 | 0.955 |
+| single_tau_0.5 | 0.340 | 0.705 | 0.900 |
+| repeated_tau_0.5_m_3 | 0.425 | 0.795 | 0.945 |
+| repeated_tau_1.0_m_3 | 0.380 | 0.715 | 0.945 |
+
+Selection accuracy:
+
+| Method | Effect 2.0 | Effect 3.0 | Effect 4.0 |
+|---|---:|---:|---:|
+| sample_split | 0.440 | 0.770 | 0.955 |
+| single_tau_0.5 | 0.350 | 0.700 | 0.900 |
+| repeated_tau_0.5_m_3 | 0.515 | 0.805 | 0.940 |
+| repeated_tau_1.0_m_3 | 0.405 | 0.715 | 0.940 |
+
+Interpretation:
+
+- The semi-synthetic TCGA pilot reproduces the main validity pattern on real
+  gene-expression correlation: naive post-selection inference is badly anti-conservative,
+  with Type I error `0.845`.
+- The corrected transcript methods remain close to the nominal `0.05` level. The
+  strongest pilot setting, `repeated_tau_0.5_m_3`, has Type I error `0.040`.
+- Unlike the earlier correlated synthetic tuning grid, this real-correlation pilot shows
+  a power gain over sample splitting at intermediate effects. At effect `3.0`, sample
+  splitting rejects `0.705`, while `repeated_tau_0.5_m_3` rejects `0.795`.
+- This is still a pilot, not a final paper-grade result. The next step is a larger run
+  with more samples, more repetitions, and a narrowed method grid.
+
 ## Assessment
 
 The results are reported with their design limits. The independent-design results show a
