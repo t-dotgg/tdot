@@ -586,6 +586,7 @@ def bounded_selection_weight_p_value(
     selector: TranscriptSelector,
     rng: np.random.Generator,
     weight_draws: int,
+    node_weight_draws: Sequence[int] | None = None,
     top_k: int | None = None,
     outer_nodes: int = 21,
     integration_bound: float = 8.0,
@@ -600,6 +601,11 @@ def bounded_selection_weight_p_value(
         raise ValueError("weight_draws must be at least 1")
     if outer_nodes < 3:
         raise ValueError("outer_nodes must be at least 3")
+    if node_weight_draws is not None:
+        if len(node_weight_draws) != outer_nodes:
+            raise ValueError("node_weight_draws length must equal outer_nodes")
+        if any(draws < 1 for draws in node_weight_draws):
+            raise ValueError("node_weight_draws values must be positive")
     if integration_bound <= 0.0:
         raise ValueError("integration_bound must be positive")
     if confidence_level <= 0.0 or confidence_level >= 1.0:
@@ -609,6 +615,11 @@ def bounded_selection_weight_p_value(
     nodes, weights = leggauss(outer_nodes)
     candidates = integration_bound * nodes.astype(np.float64)
     scaled_weights = integration_bound * weights.astype(np.float64)
+    draw_schedule = (
+        tuple(int(draws) for draws in node_weight_draws)
+        if node_weight_draws is not None
+        else tuple(int(weight_draws) for _ in range(outer_nodes))
+    )
     observed = float(statistics[selected_index])
     per_node_alpha = (1.0 - confidence_level) / outer_nodes
 
@@ -622,7 +633,12 @@ def bounded_selection_weight_p_value(
     denominator_upper = 0.0
     node_estimates: list[BoundedSelectionWeightNodeEstimate] = []
 
-    for candidate_value, quadrature_weight in zip(candidates, scaled_weights, strict=True):
+    for candidate_value, quadrature_weight, node_draws in zip(
+        candidates,
+        scaled_weights,
+        draw_schedule,
+        strict=True,
+    ):
         candidate_statistics = statistics.copy()
         candidate_statistics[selected_index] = float(candidate_value)
         estimate = estimate_selection_weight(
@@ -632,7 +648,7 @@ def bounded_selection_weight_p_value(
             tau=tau,
             selector=selector,
             rng=rng,
-            draws=weight_draws,
+            draws=node_draws,
             top_k=top_k,
             prompt_mode=prompt_mode,
         )

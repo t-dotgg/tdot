@@ -146,5 +146,8 @@ theorem. The strongest framing is:
 The first conservative black-box bounded-weight pilot is documented in
 `blackbox_bounded_weight_pilot.md`. In that pilot, the conservative upper p-value bound
 tightened from `0.8676` with `10` calls per node to `0.0652` with `100` calls per node
-on a coarse 7-node quadrature grid. This is promising but not yet tight enough to
-replace exact rank-1 RTC as the main result.
+on a coarse 7-node quadrature grid. A targeted allocation with `500` calls at the
+decisive middle node and `100` calls at the other nodes reduced the conservative upper
+bound to `0.0477`. This is strong enough to motivate a serious black-box bounded
+extension, but it should be replicated before replacing exact rank-1 RTC as the main
+result.

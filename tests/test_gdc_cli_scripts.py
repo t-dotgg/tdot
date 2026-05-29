@@ -229,6 +229,8 @@ def test_llm_transcript_demo_runner_writes_bounded_black_box_p_value(tmp_path):
             "4",
             "--weight-outer-nodes",
             "5",
+            "--weight-node-draws",
+            "4,5,6,7,8",
             "--weight-confidence-level",
             "0.9",
         ],
@@ -242,6 +244,7 @@ def test_llm_transcript_demo_runner_writes_bounded_black_box_p_value(tmp_path):
     assert bounded["confidence_level"] == 0.9
     assert bounded["interval_method"] == "clopper_pearson_bonferroni"
     assert len(bounded["node_estimates"]) == 5
+    assert [node["draws"] for node in bounded["node_estimates"]] == [4, 5, 6, 7, 8]
 
 
 def test_llm_transcript_demo_runner_supports_openai_selector_with_fake_sdk(tmp_path):

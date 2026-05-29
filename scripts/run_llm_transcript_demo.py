@@ -42,6 +42,10 @@ def _load_statistics(path: Path) -> tuple[tuple[str, ...], np.ndarray]:
     return feature_names, statistics
 
 
+def _parse_int_tuple(value: str) -> tuple[int, ...]:
+    return tuple(int(item.strip()) for item in value.split(",") if item.strip())
+
+
 def _build_selector(args: argparse.Namespace, parser: argparse.ArgumentParser):
     if args.selector == "local":
         return LocalTranscriptSelector()
@@ -88,6 +92,7 @@ def main() -> None:
     parser.add_argument("--bounded-selection-weight", action="store_true")
     parser.add_argument("--weight-draws", type=int, default=100)
     parser.add_argument("--weight-outer-nodes", type=int, default=21)
+    parser.add_argument("--weight-node-draws")
     parser.add_argument("--weight-confidence-level", type=float, default=0.95)
     args = parser.parse_args()
 
@@ -139,6 +144,11 @@ def main() -> None:
         payload["estimated_selection_weight"] = weight_estimate.to_log_dict()
         payload["estimated_selective_p_value"] = estimated_p_value.to_log_dict()
     if args.bounded_selection_weight:
+        node_weight_draws = (
+            _parse_int_tuple(args.weight_node_draws)
+            if args.weight_node_draws is not None
+            else None
+        )
         bounded_p_value = bounded_selection_weight_p_value(
             statistics,
             feature_names=feature_names,
@@ -147,6 +157,7 @@ def main() -> None:
             selector=selector,
             rng=p_value_rng,
             weight_draws=args.weight_draws,
+            node_weight_draws=node_weight_draws,
             top_k=args.top_k,
             outer_nodes=args.weight_outer_nodes,
             confidence_level=args.weight_confidence_level,

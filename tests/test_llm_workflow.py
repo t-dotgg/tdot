@@ -366,3 +366,23 @@ def test_bounded_selection_weight_p_value_reports_conservative_bounds():
         for node in result.node_estimates
     )
     assert result.to_log_dict()["confidence_level"] == 0.9
+
+
+def test_bounded_selection_weight_p_value_supports_per_node_draws():
+    statistics = np.array([0.1, 1.8, -0.5], dtype=np.float64)
+
+    result = bounded_selection_weight_p_value(
+        statistics,
+        feature_names=("gene_a", "gene_b", "gene_c"),
+        selected_feature="gene_b",
+        tau=0.5,
+        selector=LocalTranscriptSelector(),
+        rng=np.random.default_rng(12),
+        weight_draws=3,
+        node_weight_draws=(3, 4, 5, 6, 7),
+        outer_nodes=5,
+        confidence_level=0.9,
+        prompt_mode="freeform",
+    )
+
+    assert [node.draws for node in result.node_estimates] == [3, 4, 5, 6, 7]
