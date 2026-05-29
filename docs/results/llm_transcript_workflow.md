@@ -217,8 +217,11 @@ The follow-up OpenAI protocol audit used `25` reps each at effects `0.0` and `2.
 
 Across all `50` calls, the model selected transcript rank 1 every time, with `0` protocol violations.
 
+The manuscript-facing table, figure, caption, and results-paragraph drafts are in
+`docs/results/rtc_llm_manuscript_results.md`.
+
 Next steps:
 
-1. Update the theorem framing around exact-weight RTC under the rank-1 protocol, with black-box LLM weights treated as an extension rather than the core theorem.
-2. Convert the 1000-rep tables and figures into manuscript-ready result language.
-3. Decide whether to expand the OpenAI audit to `100` calls; the first `50` calls already support the protocol-follow claim.
+1. Move the manuscript-ready result language into the paper draft.
+2. Decide whether to expand the OpenAI audit to `100` calls; the first `50` calls already support the protocol-follow claim.
+3. Add a short limitations paragraph explaining that unconstrained black-box LLM selection requires weight estimation and is treated as an extension.

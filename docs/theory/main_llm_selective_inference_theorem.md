@@ -2,16 +2,29 @@
 
 ## Goal
 
-This theorem formalizes the central claim of the project:
+This note separates the manuscript's core theorem from a broader black-box extension.
+The core manuscript claim is:
+
+> If an LLM-assisted workflow is constrained to choose the rank-1 entry of a
+> randomized transcript, then the exact randomized-transcript selection weight is
+> known and the selected-hypothesis p-value is valid.
+
+The broader extension is:
 
 > If an LLM-assisted analyst only sees a randomized transcript of the data, then
 > p-values for LLM-selected hypotheses can be made valid by conditioning on the
-> transcript-induced selection event.
+> transcript-induced selection event, provided the selection weights are known.
 
-The theorem treats the LLM, prompts, code output, plots, and analyst choices as one
-possibly randomized black-box selector. The result does not require modeling the
-internal language model. It requires modeling what information the selector was allowed
-to see.
+The exact rank-1 protocol is the main paper route because it does not require
+estimating opaque language-model behavior. The LLM acts as a protocol executor: it is
+shown a randomized transcript and instructed to return the rank-1 feature. If the model
+does not follow that instruction, the implementation flags a protocol violation rather
+than reporting the exact-weight p-value as valid.
+
+The black-box theorem remains useful as an extension or sensitivity analysis. It treats
+the LLM, prompts, code output, plots, and analyst choices as one possibly randomized
+selector. It does not require modeling the internal language model, but it does require
+the selection weight \(w_j(v;c)\) to be known or accurately represented.
 
 ## Setup
 
@@ -70,6 +83,36 @@ w_j(v;c)
 This is the probability, over transcript and selector randomness only, that the
 LLM-assisted workflow selects hypothesis \(j\) when the test statistic is set to \(v\)
 and the conditioning statistic is held fixed at \(c\).
+
+## Core Rank-1 RTC Protocol
+
+In the main implementation, the transcript contains noisy transcript scores
+
+\[
+R_k = Z_k + \eta_k,\qquad \eta_k\sim N(0,\tau^2),
+\]
+
+shown in ranked order. The prompt instructs the LLM to select the rank-1 entry, i.e.,
+the entry with the largest randomized transcript score. Under protocol compliance,
+
+\[
+\widehat j = \arg\max_k R_k.
+\]
+
+For a candidate selected-coordinate value \(v\), fixed conditioning statistic \(c\),
+and observed non-selected coordinates \(z_{-j}\), the exact selection weight is the
+randomized-transcript argmax probability
+
+\[
+w_j^{\mathrm{rank1}}(v;c)
+=
+\Pr_\eta\{v+\eta_j \ge z_k+\eta_k\ \text{for all } k\ne j\}.
+\]
+
+This weight depends only on the transcript randomization distribution and the fixed
+protocol. It is computed by deterministic quadrature in the current experiments. The
+OpenAI audit is therefore not used to estimate \(w_j\); it is used to document that the
+model followed the constrained transcript protocol in API-backed runs.
 
 ## Selective P-Value
 
@@ -146,6 +189,34 @@ Equivalently, when \(\Pr\{\widehat j\in\mathcal J_0\}>0\),
 
 so the reported selected p-value is valid conditional on the selected hypothesis being
 a true null.
+
+## Core Corollary: Exact RTC With Rank-1 LLM Execution
+
+Under the rank-1 RTC protocol, assume:
+
+1. The randomized transcript distribution is fixed before final inference.
+2. The transcript shown to the LLM contains only transcript-visible feature labels and
+   randomized scores.
+3. The LLM returns the rank-1 feature in the logged transcript.
+4. The selected-coordinate conditional null density is correctly specified.
+5. The exact randomized-transcript weight \(w_j^{\mathrm{rank1}}(v;c)\) is used in the
+   selective p-value formula.
+
+Then the selected-hypothesis p-value is valid under the selected null. This is the
+theorem that should be emphasized in the manuscript. The model's internal probability
+of choosing a feature is not part of the inferential target, because the accepted
+protocol event is rank-1 execution. Non-rank-1 model outputs are protocol failures and
+should be logged, audited, and excluded or rerun under a pre-specified failure policy.
+
+## Black-Box LLM Weight Extension
+
+If the LLM is allowed to make unconstrained choices from the transcript, the same
+conditional validity result applies with the general selection weight \(w_j(v;c)\).
+However, this weight is now a property of the full prompt/model/transcript workflow. It
+must be computed, represented, or estimated. A Monte Carlo estimate can support a
+sensitivity analysis, but it introduces an additional simulation-error layer and should
+not be presented as the core exact-weight theorem unless that uncertainty is handled
+explicitly.
 
 ## Proof
 
