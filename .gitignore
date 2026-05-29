@@ -1,0 +1,14 @@
+.venv/
+.env
+.env.*
+.env/
+.DS_Store
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.cache/
+.matplotlib-cache/
+*.egg-info/
+outputs/
+data/raw/
+data/processed/
