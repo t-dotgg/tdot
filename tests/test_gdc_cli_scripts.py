@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 
@@ -142,3 +143,316 @@ def test_gdc_robustness_grid_runner_writes_summary_tables(tmp_path):
     )
     assert set(power_summary["grid_p"]) == {3}
     assert set(power_summary["grid_shrinkage"]) == {0.3}
+
+
+def test_llm_transcript_demo_runner_writes_logged_result(tmp_path):
+    statistics = pd.DataFrame(
+        {
+            "feature": ["gene_a", "gene_b", "gene_c"],
+            "z": [0.1, 2.2, -0.3],
+        }
+    )
+    statistics_path = tmp_path / "statistics.csv"
+    output_dir = tmp_path / "llm_demo"
+    statistics.to_csv(statistics_path, index=False)
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_llm_transcript_demo.py",
+            "--statistics-csv",
+            str(statistics_path),
+            "--output-dir",
+            str(output_dir),
+            "--tau",
+            "0.01",
+            "--seed",
+            "42",
+            "--outer-nodes",
+            "15",
+            "--hermite-nodes",
+            "11",
+            "--estimate-selection-weight",
+            "--weight-draws",
+            "4",
+            "--weight-outer-nodes",
+            "5",
+        ],
+        check=True,
+    )
+
+    output_path = output_dir / "llm_transcript_demo_result.json"
+    assert output_path.exists()
+    payload = json.loads(output_path.read_text())
+    assert payload["selected_feature"] == "gene_b"
+    assert "RTC_PROMPT_V1" in payload["prompt"]
+    assert payload["transcript"]["prompt_id"] == "rtc_prompt_v1"
+    assert 0.0 <= payload["naive_p_value"] <= 1.0
+    assert 0.0 <= payload["selective_p_value"] <= 1.0
+    assert payload["estimated_selection_weight"]["draws"] == 4
+    assert payload["estimated_selection_weight"]["selected_feature"] == "gene_b"
+    assert payload["estimated_selective_p_value"]["selected_feature"] == "gene_b"
+    assert len(payload["estimated_selective_p_value"]["node_estimates"]) == 5
+
+
+def test_llm_transcript_demo_runner_supports_openai_selector_with_fake_sdk(tmp_path):
+    fake_sdk_dir = tmp_path / "fake_sdk"
+    fake_sdk_dir.mkdir()
+    (fake_sdk_dir / "openai.py").write_text(
+        """
+class _Response:
+    output_text = '{"selected_feature": "gene_b"}'
+
+
+class _Responses:
+    def create(self, **kwargs):
+        if kwargs["model"] != "fake-model":
+            raise AssertionError("model was not forwarded")
+        if kwargs["temperature"] != 0.0:
+            raise AssertionError("temperature was not forwarded")
+        if kwargs["seed"] != 123:
+            raise AssertionError("seed was not forwarded")
+        if kwargs["input"][0]["role"] != "user":
+            raise AssertionError("prompt input was not formatted")
+        return _Response()
+
+
+class OpenAI:
+    def __init__(self):
+        self.responses = _Responses()
+""".lstrip()
+    )
+    statistics = pd.DataFrame(
+        {
+            "feature": ["gene_a", "gene_b", "gene_c"],
+            "z": [0.1, 2.2, -0.3],
+        }
+    )
+    statistics_path = tmp_path / "statistics.csv"
+    output_dir = tmp_path / "llm_demo_openai"
+    statistics.to_csv(statistics_path, index=False)
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(fake_sdk_dir)
+    env["OPENAI_API_KEY"] = "fake-key"
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_llm_transcript_demo.py",
+            "--selector",
+            "openai",
+            "--model",
+            "fake-model",
+            "--openai-seed",
+            "123",
+            "--statistics-csv",
+            str(statistics_path),
+            "--output-dir",
+            str(output_dir),
+            "--tau",
+            "0.01",
+            "--seed",
+            "42",
+            "--outer-nodes",
+            "15",
+            "--hermite-nodes",
+            "11",
+        ],
+        check=True,
+        env=env,
+    )
+
+    payload = json.loads((output_dir / "llm_transcript_demo_result.json").read_text())
+    assert payload["selected_feature"] == "gene_b"
+    assert payload["selector_response"]["response_text"] == '{"selected_feature": "gene_b"}'
+
+
+def test_llm_transcript_demo_runner_can_require_rank_one_protocol(tmp_path):
+    fake_sdk_dir = tmp_path / "fake_sdk"
+    fake_sdk_dir.mkdir()
+    (fake_sdk_dir / "openai.py").write_text(
+        """
+class _Response:
+    output_text = '{"selected_feature": "gene_a"}'
+
+
+class _Responses:
+    def create(self, **kwargs):
+        return _Response()
+
+
+class OpenAI:
+    def __init__(self):
+        self.responses = _Responses()
+""".lstrip()
+    )
+    statistics = pd.DataFrame(
+        {
+            "feature": ["gene_a", "gene_b", "gene_c"],
+            "z": [0.1, 2.2, -0.3],
+        }
+    )
+    statistics_path = tmp_path / "statistics.csv"
+    output_dir = tmp_path / "llm_demo_openai"
+    statistics.to_csv(statistics_path, index=False)
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(fake_sdk_dir)
+    env["OPENAI_API_KEY"] = "fake-key"
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_llm_transcript_demo.py",
+            "--selector",
+            "openai",
+            "--model",
+            "fake-model",
+            "--statistics-csv",
+            str(statistics_path),
+            "--output-dir",
+            str(output_dir),
+            "--tau",
+            "0.01",
+            "--seed",
+            "42",
+            "--require-rank-one",
+        ],
+        env=env,
+        text=True,
+        capture_output=True,
+    )
+
+    assert completed.returncode == 2
+    assert "selector did not choose transcript rank 1" in completed.stderr
+
+
+def test_prepare_llm_demo_panel_runner_writes_statistics_and_metadata(tmp_path):
+    matrix = pd.DataFrame(
+        {
+            "gene_a": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+            "gene_b": [5.0, 4.0, 3.0, 2.0, 1.0, 0.0],
+            "gene_c": [1.0, 1.4, 0.8, 1.7, 0.9, 1.9],
+            "gene_d": [2.0, 2.2, 2.1, 2.4, 2.3, 2.5],
+        },
+        index=pd.Index([f"s{i}" for i in range(6)], name="sample_id"),
+    )
+    matrix_path = tmp_path / "expression.csv"
+    output_dir = tmp_path / "llm_panel"
+    matrix.to_csv(matrix_path)
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/prepare_llm_demo_panel.py",
+            "--expression-matrix",
+            str(matrix_path),
+            "--output-dir",
+            str(output_dir),
+            "--p",
+            "3",
+            "--effect-size",
+            "1.5",
+            "--signal-gene",
+            "gene_b",
+            "--shrinkage",
+            "0.3",
+            "--seed",
+            "123",
+        ],
+        check=True,
+    )
+
+    statistics_path = output_dir / "llm_demo_panel_statistics.csv"
+    metadata_path = output_dir / "llm_demo_panel_metadata.json"
+    assert statistics_path.exists()
+    assert metadata_path.exists()
+    statistics = pd.read_csv(statistics_path)
+    metadata = json.loads(metadata_path.read_text())
+    assert list(statistics.columns) == ["feature", "z"]
+    assert len(statistics) == 3
+    assert "gene_b" in set(statistics["feature"])
+    assert metadata["signal_gene"] == "gene_b"
+    assert metadata["effect_size"] == 1.5
+    assert metadata["shrinkage"] == 0.3
+    assert metadata["seed"] == 123
+
+
+def test_llm_tcga_panel_experiment_runner_writes_results_and_summaries(tmp_path):
+    matrix = pd.DataFrame(
+        {
+            "gene_a": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
+            "gene_b": [5.0, 4.0, 3.0, 2.0, 1.0, 0.0],
+            "gene_c": [1.0, 1.4, 0.8, 1.7, 0.9, 1.9],
+            "gene_d": [2.0, 2.2, 2.1, 2.4, 2.3, 2.5],
+        },
+        index=pd.Index([f"s{i}" for i in range(6)], name="sample_id"),
+    )
+    matrix_path = tmp_path / "expression.csv"
+    output_dir = tmp_path / "llm_experiment"
+    matrix.to_csv(matrix_path)
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_llm_tcga_panel_experiment.py",
+            "--expression-matrix",
+            str(matrix_path),
+            "--output-dir",
+            str(output_dir),
+            "--selector",
+            "local",
+            "--p",
+            "3",
+            "--reps",
+            "2",
+            "--effect-sizes",
+            "0.0,1.5",
+            "--alpha",
+            "0.05",
+            "--tau",
+            "0.2",
+            "--tau-values",
+            "0.2,0.4",
+            "--shrinkage",
+            "0.3",
+            "--seed",
+            "123",
+            "--outer-nodes",
+            "7",
+            "--hermite-nodes",
+            "5",
+        ],
+        check=True,
+    )
+
+    results_path = output_dir / "llm_tcga_panel_experiment_results.csv"
+    summary_path = output_dir / "llm_tcga_panel_experiment_summary.csv"
+    assert results_path.exists()
+    assert summary_path.exists()
+    results = pd.read_csv(results_path)
+    summary = pd.read_csv(summary_path)
+    assert len(results) == 8
+    assert {
+        "effect_size",
+        "rep",
+        "tau",
+        "panel_seed",
+        "selected_feature",
+        "selected_rank",
+        "protocol_followed",
+        "naive_p_value",
+        "selective_p_value",
+        "naive_reject",
+        "selective_reject",
+        "signal_selected",
+        "sample_split_selected_feature",
+        "sample_split_p_value",
+        "sample_split_reject",
+        "sample_split_signal_selected",
+        "rank1_feature",
+        "transcript_order",
+    }.issubset(results.columns)
+    assert set(results["tau"]) == {0.2, 0.4}
+    assert set(summary["effect_size"]) == {0.0, 1.5}
+    assert set(summary["reps"]) == {2}
+    assert set(summary["tau"]) == {0.2, 0.4}
