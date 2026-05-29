@@ -58,6 +58,7 @@ than final inference.
 | 30 | 210 | 0.0274 | 0.0100 | 0.1023 |
 | 100 | 700 | 0.0325 | 0.0179 | 0.0652 |
 | targeted 100/500 | 1100 | 0.0354 | 0.0257 | 0.0477 |
+| frozen replication 100/500 | 1100 | 0.0507 | 0.0348 | 0.0730 |
 
 The `100` call-per-node run used the following node counts:
 
@@ -85,26 +86,46 @@ conservative upper p-value bound:
 | 5.932 | 100 | 100 | 1.000 | 0.952 | 1.000 |
 | 7.593 | 100 | 100 | 1.000 | 0.952 | 1.000 |
 
+Before running the new-seed replication, the protocol was frozen in
+`blackbox_bounded_protocol_card.md`. The frozen replication used the same targeted
+allocation with seed `20260602`:
+
+| node value | selected count | calls | estimate | lower | upper |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| -7.593 | 0 | 100 | 0.000 | 0.000 | 0.048 |
+| -5.932 | 0 | 100 | 0.000 | 0.000 | 0.048 |
+| -3.247 | 0 | 100 | 0.000 | 0.000 | 0.048 |
+| 0.000 | 44 | 500 | 0.088 | 0.060 | 0.124 |
+| 3.247 | 100 | 100 | 1.000 | 0.952 | 1.000 |
+| 5.932 | 100 | 100 | 1.000 | 0.952 | 1.000 |
+| 7.593 | 100 | 100 | 1.000 | 0.952 | 1.000 |
+
 ## Interpretation
 
-The bounded black-box approach is now more than a feasibility check. The conservative
-bound tightened from `0.8676` to `0.0652` as calls per node increased from `10` to
-`100`, showing that the interval method behaves as intended. The targeted run then
-spent additional calls at the decisive middle node and reduced `p_upper` to `0.0477`,
-below the nominal `0.05` threshold.
+The bounded black-box approach is more than a feasibility check, but it is not yet
+stable enough to replace the exact rank-1 theorem. The conservative bound tightened
+from `0.8676` to `0.0652` as calls per node increased from `10` to `100`, showing that
+the interval method behaves as intended. The first targeted run then spent additional
+calls at the decisive middle node and reduced `p_upper` to `0.0477`, below the nominal
+`0.05` threshold.
 
-This does not by itself make the black-box result final. It is still based on one
-TCGA-derived panel, one seed, a coarse 7-node quadrature rule, and one frozen
-model/prompt setting. But it is strong enough to justify treating conservative
-black-box bounded selection weights as a serious candidate for the main LLM theorem
-or as a prominent second theorem.
+However, the frozen new-seed replication did not confirm the crossing: the middle-node
+selection rate dropped from `64/500` to `44/500`, and the conservative upper bound rose
+to `0.0730`. This means the current black-box bounded result should remain an
+extension/sensitivity analysis rather than the main theorem. The result is still
+scientifically useful because it identifies the exact bottleneck: the freeform LLM's
+selection probability at the central quadrature node is too variable and close to the
+threshold.
 
 The next black-box run should:
 
-1. replicate the targeted allocation with a new seed,
-2. test a finer quadrature grid with enough calls at the decisive middle nodes, and
-3. use an adaptive allocation that spends more calls where the weight interval affects
+1. test a finer quadrature grid with enough calls at the decisive middle nodes,
+2. pool or formally plan additional independent calls only under a new frozen protocol,
+3. consider a slightly more structured freeform protocol that preserves black-box
+   selection while reducing unstable middle-node behavior, and
+4. use an adaptive allocation that spends more calls where the weight interval affects
    \(p_{\max}\) most.
 
-The exact rank-1 RTC result remains the cleanest theorem. The conservative black-box
-bounded result is the strongest upgrade path if the targeted result replicates.
+The exact rank-1 RTC result remains the cleanest main theorem. The conservative
+black-box bounded result remains the strongest upgrade path, but it needs either
+stronger stability evidence or a sharper protocol before being promoted.
