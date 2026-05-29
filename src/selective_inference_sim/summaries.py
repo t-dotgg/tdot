@@ -103,3 +103,38 @@ def summarize_selection_accuracy(
         rows.append(row)
 
     return pd.DataFrame(rows)
+
+
+def summarize_true_signal_rejections(
+    results: pd.DataFrame,
+    *,
+    group_columns: Sequence[str],
+    confidence: float = 0.95,
+) -> pd.DataFrame:
+    rows: list[dict[str, object]] = []
+
+    for group_key, group in results.groupby(list(group_columns), sort=True):
+        if not isinstance(group_key, tuple):
+            group_key = (group_key,)
+
+        reps = int(group.shape[0])
+        successes = int((group["selected_is_signal"] & group["rejected"]).sum())
+        rate = successes / reps
+        ci_low, ci_high = binomial_wilson_interval(
+            successes=successes,
+            trials=reps,
+            confidence=confidence,
+        )
+
+        row = {column: value for column, value in zip(group_columns, group_key, strict=True)}
+        row.update(
+            {
+                "reps": reps,
+                "true_signal_rejection": rate,
+                "true_signal_rejection_ci_low": ci_low,
+                "true_signal_rejection_ci_high": ci_high,
+            }
+        )
+        rows.append(row)
+
+    return pd.DataFrame(rows)

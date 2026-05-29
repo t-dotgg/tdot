@@ -85,8 +85,10 @@ def test_gdc_semisynthetic_runner_writes_summary_tables(tmp_path):
 
     assert (output_dir / "gdc_semisynthetic_results.csv").exists()
     assert (output_dir / "gdc_semisynthetic_null_summary.csv").exists()
+    assert (output_dir / "gdc_semisynthetic_selected_rejection_summary.csv").exists()
     assert (output_dir / "gdc_semisynthetic_power_summary.csv").exists()
     assert (output_dir / "gdc_semisynthetic_selection_summary.csv").exists()
+    assert (output_dir / "gdc_semisynthetic_true_signal_rejection_summary.csv").exists()
 
 
 def test_gdc_robustness_grid_runner_writes_summary_tables(tmp_path):
@@ -135,14 +137,16 @@ def test_gdc_robustness_grid_runner_writes_summary_tables(tmp_path):
 
     assert (output_dir / "gdc_robustness_results.csv").exists()
     assert (output_dir / "gdc_robustness_null_summary_by_config.csv").exists()
+    assert (output_dir / "gdc_robustness_selected_rejection_summary_by_config.csv").exists()
     assert (output_dir / "gdc_robustness_power_summary_by_config.csv").exists()
     assert (output_dir / "gdc_robustness_selection_summary_by_config.csv").exists()
+    assert (output_dir / "gdc_robustness_true_signal_rejection_summary_by_config.csv").exists()
 
-    power_summary = pd.read_csv(
-        output_dir / "gdc_robustness_power_summary_by_config.csv"
+    selected_rejection_summary = pd.read_csv(
+        output_dir / "gdc_robustness_selected_rejection_summary_by_config.csv"
     )
-    assert set(power_summary["grid_p"]) == {3}
-    assert set(power_summary["grid_shrinkage"]) == {0.3}
+    assert set(selected_rejection_summary["grid_p"]) == {3}
+    assert set(selected_rejection_summary["grid_shrinkage"]) == {0.3}
 
 
 def test_llm_transcript_demo_runner_writes_logged_result(tmp_path):

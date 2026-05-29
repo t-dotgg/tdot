@@ -25,6 +25,7 @@ from selective_inference_sim.semisynthetic_experiments import (
 from selective_inference_sim.summaries import (
     summarize_rejection_rates,
     summarize_selection_accuracy,
+    summarize_true_signal_rejections,
 )
 
 
@@ -113,12 +114,19 @@ def main() -> None:
     )
     null_summary.to_csv(args.output_dir / "gdc_semisynthetic_null_summary.csv", index=False)
 
-    power_summary = summarize_rejection_rates(
+    selected_rejection_summary = summarize_rejection_rates(
         labeled,
         group_columns=("method", "effect_size"),
-        rate_column="power",
+        rate_column="selected_hypothesis_rejection",
     )
-    power_summary.to_csv(args.output_dir / "gdc_semisynthetic_power_summary.csv", index=False)
+    selected_rejection_summary.to_csv(
+        args.output_dir / "gdc_semisynthetic_selected_rejection_summary.csv",
+        index=False,
+    )
+    selected_rejection_summary.to_csv(
+        args.output_dir / "gdc_semisynthetic_power_summary.csv",
+        index=False,
+    )
 
     selection_summary = summarize_selection_accuracy(
         labeled,
@@ -126,6 +134,16 @@ def main() -> None:
     )
     selection_summary.to_csv(
         args.output_dir / "gdc_semisynthetic_selection_summary.csv",
+        index=False,
+    )
+
+    nonnull_results = labeled.loc[labeled["effect_size"] != 0.0].copy()
+    true_signal_summary = summarize_true_signal_rejections(
+        nonnull_results,
+        group_columns=("method", "effect_size"),
+    )
+    true_signal_summary.to_csv(
+        args.output_dir / "gdc_semisynthetic_true_signal_rejection_summary.csv",
         index=False,
     )
 
