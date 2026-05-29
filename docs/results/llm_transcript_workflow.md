@@ -144,7 +144,38 @@ The correlated-panel workflow was then fixed to test each selected feature again
 | 3.0 | 0.50 | 500 | 0.904 | 0.870 | 0.812 | 0.882 |
 | 3.0 | 1.00 | 500 | 0.764 | 0.718 | 0.668 | 0.718 |
 
-This is the first manuscript-relevant local table: naive selected p-values are anti-conservative under the null, exact RTC is near nominal, and exact RTC has higher power than the sample-splitting baseline across this TCGA-derived grid.
+This was the first manuscript-relevant local table: naive selected p-values are anti-conservative under the null, exact RTC is near nominal, and exact RTC has higher power than the sample-splitting baseline across this TCGA-derived grid.
+
+The larger local grid used `1000` reps, the same shrinkage/effect/tau settings, and both `p=10` and `p=20` panels:
+
+| p | effect_size | tau | reps | naive_reject_rate | exact_RTC_reject_rate | sample_split_reject_rate | signal_selection_rate |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 0.0 | 0.25 | 1000 | 0.306 | 0.042 | 0.045 | 0.082 |
+| 10 | 0.0 | 0.50 | 1000 | 0.264 | 0.042 | 0.047 | 0.087 |
+| 10 | 0.0 | 1.00 | 1000 | 0.191 | 0.040 | 0.043 | 0.082 |
+| 10 | 2.0 | 0.25 | 1000 | 0.709 | 0.560 | 0.500 | 0.724 |
+| 10 | 2.0 | 0.50 | 1000 | 0.669 | 0.575 | 0.466 | 0.667 |
+| 10 | 2.0 | 1.00 | 1000 | 0.497 | 0.449 | 0.362 | 0.475 |
+| 10 | 2.5 | 0.25 | 1000 | 0.828 | 0.757 | 0.718 | 0.845 |
+| 10 | 2.5 | 0.50 | 1000 | 0.785 | 0.759 | 0.645 | 0.799 |
+| 10 | 2.5 | 1.00 | 1000 | 0.655 | 0.632 | 0.495 | 0.631 |
+| 10 | 3.0 | 0.25 | 1000 | 0.929 | 0.888 | 0.840 | 0.912 |
+| 10 | 3.0 | 0.50 | 1000 | 0.902 | 0.878 | 0.814 | 0.886 |
+| 10 | 3.0 | 1.00 | 1000 | 0.775 | 0.733 | 0.734 | 0.723 |
+| 20 | 0.0 | 0.25 | 1000 | 0.495 | 0.043 | 0.045 | 0.032 |
+| 20 | 0.0 | 0.50 | 1000 | 0.401 | 0.040 | 0.044 | 0.043 |
+| 20 | 0.0 | 1.00 | 1000 | 0.259 | 0.044 | 0.053 | 0.049 |
+| 20 | 2.0 | 0.25 | 1000 | 0.747 | 0.449 | 0.422 | 0.593 |
+| 20 | 2.0 | 0.50 | 1000 | 0.662 | 0.468 | 0.350 | 0.511 |
+| 20 | 2.0 | 1.00 | 1000 | 0.494 | 0.353 | 0.269 | 0.349 |
+| 20 | 2.5 | 0.25 | 1000 | 0.867 | 0.683 | 0.621 | 0.769 |
+| 20 | 2.5 | 0.50 | 1000 | 0.819 | 0.682 | 0.572 | 0.702 |
+| 20 | 2.5 | 1.00 | 1000 | 0.621 | 0.502 | 0.452 | 0.489 |
+| 20 | 3.0 | 0.25 | 1000 | 0.945 | 0.857 | 0.813 | 0.895 |
+| 20 | 3.0 | 0.50 | 1000 | 0.900 | 0.846 | 0.750 | 0.842 |
+| 20 | 3.0 | 1.00 | 1000 | 0.729 | 0.652 | 0.572 | 0.629 |
+
+The larger grid strengthens the empirical claims. Under the null, exact RTC remains close to nominal across both dimensions (`0.040-0.044` for `p=10`, `0.040-0.044` for `p=20`) while naive selected p-values are badly anti-conservative, especially for larger candidate panels. Power decreases when moving from `p=10` to `p=20`, as expected because selection is harder, but exact RTC remains competitive with or stronger than sample splitting across almost all non-null settings.
 
 The corresponding manuscript figures can be regenerated from the summary CSV:
 
@@ -152,6 +183,20 @@ The corresponding manuscript figures can be regenerated from the summary CSV:
 python scripts/plot_llm_tcga_panel_figures.py \
   --summary-csv outputs/llm_tcga_panel_experiment_local_tau_grid_reps500/llm_tcga_panel_experiment_summary.csv \
   --output-dir outputs/llm_tcga_panel_figures_reps500 \
+  --formats png,pdf
+```
+
+For the larger grids:
+
+```bash
+python scripts/plot_llm_tcga_panel_figures.py \
+  --summary-csv outputs/llm_tcga_panel_experiment_local_tau_grid_reps1000_p10/llm_tcga_panel_experiment_summary.csv \
+  --output-dir outputs/llm_tcga_panel_figures_reps1000_p10 \
+  --formats png,pdf
+
+python scripts/plot_llm_tcga_panel_figures.py \
+  --summary-csv outputs/llm_tcga_panel_experiment_local_tau_grid_reps1000_p20/llm_tcga_panel_experiment_summary.csv \
+  --output-dir outputs/llm_tcga_panel_figures_reps1000_p20 \
   --formats png,pdf
 ```
 
@@ -163,8 +208,17 @@ This writes:
 
 A small OpenAI repeated smoke used `5` reps each at effects `0.0` and `2.5` (`10` API calls total). With the prompt explicitly instructing the model to choose the rank-1/highest-randomized-score feature, all `10/10` calls followed the rank-1 protocol. Because this run is tiny, its rejection rates are only a smoke-check, not an inferential result.
 
+The follow-up OpenAI protocol audit used `25` reps each at effects `0.0` and `2.5` (`50` API calls total), `p=10`, `tau=0.5`, shrinkage `0.2`, `gpt-4.1-mini`, and temperature `0.0`. The goal was protocol compliance, not a powered inference study:
+
+| effect_size | tau | reps | protocol_follow_rate | selected_rank_1_calls |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.0 | 0.50 | 25 | 1.0 | 25 |
+| 2.5 | 0.50 | 25 | 1.0 | 25 |
+
+Across all `50` calls, the model selected transcript rank 1 every time, with `0` protocol violations.
+
 Next steps:
 
-1. Run a larger local grid, at least `1000` reps for `p=10`, with `p=20` if runtime is acceptable.
-2. Run a small OpenAI protocol-follow audit, around `50-100` calls, to measure rank-1 compliance under fixed model settings.
-3. Update the theorem framing around exact-weight RTC under the rank-1 protocol, with black-box LLM weights treated as an extension rather than the core theorem.
+1. Update the theorem framing around exact-weight RTC under the rank-1 protocol, with black-box LLM weights treated as an extension rather than the core theorem.
+2. Convert the 1000-rep tables and figures into manuscript-ready result language.
+3. Decide whether to expand the OpenAI audit to `100` calls; the first `50` calls already support the protocol-follow claim.
