@@ -456,3 +456,46 @@ def test_llm_tcga_panel_experiment_runner_writes_results_and_summaries(tmp_path)
     assert set(summary["effect_size"]) == {0.0, 1.5}
     assert set(summary["reps"]) == {2}
     assert set(summary["tau"]) == {0.2, 0.4}
+
+
+def test_llm_tcga_panel_figure_runner_writes_manuscript_figures(tmp_path):
+    summary = pd.DataFrame(
+        {
+            "effect_size": [0.0, 0.0, 1.5, 1.5],
+            "tau": [0.2, 0.4, 0.2, 0.4],
+            "reps": [50, 50, 50, 50],
+            "protocol_follow_rate": [1.0, 1.0, 1.0, 1.0],
+            "naive_reject_rate": [0.24, 0.18, 0.74, 0.68],
+            "selective_reject_rate": [0.04, 0.06, 0.48, 0.42],
+            "sample_split_reject_rate": [0.04, 0.04, 0.34, 0.28],
+            "signal_selection_rate": [0.12, 0.10, 0.72, 0.62],
+            "sample_split_signal_selection_rate": [0.10, 0.08, 0.66, 0.54],
+        }
+    )
+    summary_path = tmp_path / "llm_tcga_panel_experiment_summary.csv"
+    output_dir = tmp_path / "figures"
+    summary.to_csv(summary_path, index=False)
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/plot_llm_tcga_panel_figures.py",
+            "--summary-csv",
+            str(summary_path),
+            "--output-dir",
+            str(output_dir),
+            "--formats",
+            "png",
+        ],
+        check=True,
+    )
+
+    expected_figures = [
+        "figure1_null_type1_by_tau.png",
+        "figure2_power_by_effect_and_tau.png",
+        "figure3_signal_selection_by_tau.png",
+    ]
+    for figure_name in expected_figures:
+        figure_path = output_dir / figure_name
+        assert figure_path.exists()
+        assert figure_path.read_bytes().startswith(b"\x89PNG")

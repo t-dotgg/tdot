@@ -146,12 +146,25 @@ The correlated-panel workflow was then fixed to test each selected feature again
 
 This is the first manuscript-relevant local table: naive selected p-values are anti-conservative under the null, exact RTC is near nominal, and exact RTC has higher power than the sample-splitting baseline across this TCGA-derived grid.
 
+The corresponding manuscript figures can be regenerated from the summary CSV:
+
+```bash
+python scripts/plot_llm_tcga_panel_figures.py \
+  --summary-csv outputs/llm_tcga_panel_experiment_local_tau_grid_reps500/llm_tcga_panel_experiment_summary.csv \
+  --output-dir outputs/llm_tcga_panel_figures_reps500 \
+  --formats png,pdf
+```
+
+This writes:
+
+- `figure1_null_type1_by_tau`: null Type I error, comparing naive selected p-values, exact RTC, and sample splitting.
+- `figure2_power_by_effect_and_tau`: rejection curves by planted effect size, faceted by transcript randomization scale.
+- `figure3_signal_selection_by_tau`: planted-signal selection rates across transcript randomization scales.
+
 A small OpenAI repeated smoke used `5` reps each at effects `0.0` and `2.5` (`10` API calls total). With the prompt explicitly instructing the model to choose the rank-1/highest-randomized-score feature, all `10/10` calls followed the rank-1 protocol. Because this run is tiny, its rejection rates are only a smoke-check, not an inferential result.
 
-Next step:
+Next steps:
 
-Run the same protocol with a real LLM client, fixed model settings, and enough repeated calls to estimate
-
-`w_j(v;c) = P(\hat j = j | V_j = v, C_j = c)`
-
-with usable Monte Carlo error. After that, add repeated-transcript/top-k selection and compare the empirical plug-in p-value against the deterministic local-selector reference.
+1. Run a larger local grid, at least `1000` reps for `p=10`, with `p=20` if runtime is acceptable.
+2. Run a small OpenAI protocol-follow audit, around `50-100` calls, to measure rank-1 compliance under fixed model settings.
+3. Update the theorem framing around exact-weight RTC under the rank-1 protocol, with black-box LLM weights treated as an extension rather than the core theorem.
