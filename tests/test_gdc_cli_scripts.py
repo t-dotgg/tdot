@@ -199,6 +199,51 @@ def test_llm_transcript_demo_runner_writes_logged_result(tmp_path):
     assert len(payload["estimated_selective_p_value"]["node_estimates"]) == 5
 
 
+def test_llm_transcript_demo_runner_writes_bounded_black_box_p_value(tmp_path):
+    statistics = pd.DataFrame(
+        {
+            "feature": ["gene_a", "gene_b", "gene_c"],
+            "z": [0.1, 2.2, -0.3],
+        }
+    )
+    statistics_path = tmp_path / "statistics.csv"
+    output_dir = tmp_path / "llm_demo_bounded"
+    statistics.to_csv(statistics_path, index=False)
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_llm_transcript_demo.py",
+            "--statistics-csv",
+            str(statistics_path),
+            "--output-dir",
+            str(output_dir),
+            "--tau",
+            "0.01",
+            "--seed",
+            "42",
+            "--prompt-mode",
+            "freeform",
+            "--bounded-selection-weight",
+            "--weight-draws",
+            "4",
+            "--weight-outer-nodes",
+            "5",
+            "--weight-confidence-level",
+            "0.9",
+        ],
+        check=True,
+    )
+
+    payload = json.loads((output_dir / "llm_transcript_demo_result.json").read_text())
+    bounded = payload["bounded_selective_p_value"]
+    assert bounded["selected_feature"] == "gene_b"
+    assert 0.0 <= bounded["p_lower"] <= bounded["p_value"] <= bounded["p_upper"] <= 1.0
+    assert bounded["confidence_level"] == 0.9
+    assert bounded["interval_method"] == "clopper_pearson_bonferroni"
+    assert len(bounded["node_estimates"]) == 5
+
+
 def test_llm_transcript_demo_runner_supports_openai_selector_with_fake_sdk(tmp_path):
     fake_sdk_dir = tmp_path / "fake_sdk"
     fake_sdk_dir.mkdir()

@@ -218,6 +218,57 @@ sensitivity analysis, but it introduces an additional simulation-error layer and
 not be presented as the core exact-weight theorem unless that uncertainty is handled
 explicitly.
 
+## Conservative Bounded-Weight Extension
+
+For black-box LLM selection, suppose the selective p-value integral is evaluated on
+quadrature nodes \(v_m\) with positive integration weights \(a_m\). Let \(T\) be the
+set of tail nodes with \(v_m \ge V_j^{obs}\). The exact discretized selective p-value
+has the form
+
+\[
+p =
+\frac{\sum_{m\in T} a_m w_m}
+{\sum_m a_m w_m},
+\qquad
+w_m = w_j(v_m;c).
+\]
+
+If repeated calls to the frozen LLM protocol give simultaneous confidence intervals
+
+\[
+w_m \in [L_m,U_m]\qquad\text{for all nodes }m
+\]
+
+with probability at least \(1-\alpha_w\), then a conservative upper bound is
+
+\[
+p_{\max}
+=
+\frac{\sum_{m\in T} a_m U_m}
+{\sum_{m\in T} a_m U_m + \sum_{m\notin T} a_m L_m}.
+\]
+
+Similarly, a lower bound is
+
+\[
+p_{\min}
+=
+\frac{\sum_{m\in T} a_m L_m}
+{\sum_{m\in T} a_m L_m + \sum_{m\notin T} a_m U_m}.
+\]
+
+On the event that all weight intervals cover their true weights,
+
+\[
+p_{\min} \le p \le p_{\max}.
+\]
+
+Thus \(p_{\max}\) is the reported conservative black-box selective p-value bound. In
+the implementation, the node-wise intervals are Clopper-Pearson binomial intervals with
+Bonferroni correction across quadrature nodes. This extension can make free-form LLM
+selection defensible, but its power depends on the tightness of the weight intervals,
+the number of quadrature nodes, and the number of LLM calls per node.
+
 ## Proof
 
 Fix a candidate hypothesis \(j\) and condition on \(C_j=c\). Under \(H_j\), the

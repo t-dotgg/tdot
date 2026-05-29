@@ -22,6 +22,7 @@ import pandas as pd
 from selective_inference_sim.llm_workflow import (
     LocalTranscriptSelector,
     OpenAIResponsesSelector,
+    bounded_selection_weight_p_value,
     estimate_selection_weight,
     estimated_selection_weight_p_value,
     run_randomized_transcript_llm_workflow,
@@ -79,12 +80,15 @@ def main() -> None:
     parser.add_argument("--tau", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=20260528)
     parser.add_argument("--top-k", type=int)
+    parser.add_argument("--prompt-mode", choices=("rank1", "freeform"), default="rank1")
     parser.add_argument("--outer-nodes", type=int, default=41)
     parser.add_argument("--hermite-nodes", type=int, default=31)
     parser.add_argument("--require-rank-one", action="store_true")
     parser.add_argument("--estimate-selection-weight", action="store_true")
+    parser.add_argument("--bounded-selection-weight", action="store_true")
     parser.add_argument("--weight-draws", type=int, default=100)
     parser.add_argument("--weight-outer-nodes", type=int, default=21)
+    parser.add_argument("--weight-confidence-level", type=float, default=0.95)
     args = parser.parse_args()
 
     feature_names, statistics = _load_statistics(args.statistics_csv)
@@ -98,14 +102,17 @@ def main() -> None:
         top_k=args.top_k,
         outer_nodes=args.outer_nodes,
         hermite_nodes=args.hermite_nodes,
+        prompt_mode=args.prompt_mode,
     )
     payload = result.to_log_dict()
+    payload["prompt_mode"] = args.prompt_mode
     if args.require_rank_one and not result.protocol_followed:
         parser.error(str(result.protocol_violation))
 
-    if args.estimate_selection_weight:
+    if args.estimate_selection_weight or args.bounded_selection_weight:
         weight_rng = np.random.default_rng(args.seed + 1)
         p_value_rng = np.random.default_rng(args.seed + 2)
+    if args.estimate_selection_weight:
         weight_estimate = estimate_selection_weight(
             statistics,
             feature_names=feature_names,
@@ -115,6 +122,7 @@ def main() -> None:
             rng=weight_rng,
             draws=args.weight_draws,
             top_k=args.top_k,
+            prompt_mode=args.prompt_mode,
         )
         estimated_p_value = estimated_selection_weight_p_value(
             statistics,
@@ -126,9 +134,25 @@ def main() -> None:
             weight_draws=args.weight_draws,
             top_k=args.top_k,
             outer_nodes=args.weight_outer_nodes,
+            prompt_mode=args.prompt_mode,
         )
         payload["estimated_selection_weight"] = weight_estimate.to_log_dict()
         payload["estimated_selective_p_value"] = estimated_p_value.to_log_dict()
+    if args.bounded_selection_weight:
+        bounded_p_value = bounded_selection_weight_p_value(
+            statistics,
+            feature_names=feature_names,
+            selected_feature=result.selected_feature,
+            tau=args.tau,
+            selector=selector,
+            rng=p_value_rng,
+            weight_draws=args.weight_draws,
+            top_k=args.top_k,
+            outer_nodes=args.weight_outer_nodes,
+            confidence_level=args.weight_confidence_level,
+            prompt_mode=args.prompt_mode,
+        )
+        payload["bounded_selective_p_value"] = bounded_p_value.to_log_dict()
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     output_path = args.output_dir / "llm_transcript_demo_result.json"
