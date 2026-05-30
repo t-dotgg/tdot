@@ -169,5 +169,6 @@ The next black-box run should:
    \(p_{\max}\) most.
 
 The exact rank-1 RTC result remains the cleanest main theorem. The conservative
-black-box bounded result remains the strongest upgrade path, but it needs either
-stronger stability evidence or a sharper protocol before being promoted.
+black-box bounded result remains the strongest extension path, but it needs either
+stronger stability evidence or a sharper protocol before it can be treated as a
+manuscript-level secondary theorem.

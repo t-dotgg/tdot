@@ -20,7 +20,7 @@ What this proves:
 
 What this does not prove yet:
 
-- It is not a real LLM hypothesis-generation experiment.
+- It is not a powered free-form LLM selection experiment.
 - It does not handle repeated LLM calls, top-k selections, or prompt/model variability yet.
 
 ## Selection-Weight Estimation

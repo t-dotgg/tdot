@@ -107,8 +107,9 @@ OPENAI_API_KEY="$(security find-generic-password -a "$USER" -s openai-api-key -w
 
 This protocol is not the exact rank-1 RTC theorem. It is a structured black-box
 extension. Validity still comes from estimating or bounding the selection weights for
-the frozen scoring selector. The scoring rule should be promoted only if the middle-node
-selection probability is more stable than in the pure freeform pick-one protocol.
+the frozen scoring selector. The scoring rule should be treated as more than a pilot
+only if the middle-node selection probability is more stable than in the pure freeform
+pick-one protocol.
 
 ## Pilot Result
 

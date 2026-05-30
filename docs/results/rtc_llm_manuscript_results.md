@@ -7,7 +7,8 @@ table language. The raw run summaries are documented in `llm_transcript_workflow
 
 The empirical section should support three claims:
 
-1. Naive p-values after LLM-assisted transcript selection are anti-conservative.
+1. Naive p-values after constrained LLM-assisted transcript selection are
+   anti-conservative.
 2. Exact RTC p-values recover nominal null calibration after selection.
 3. Exact RTC retains substantially more power than sample splitting in most non-null
    settings, while a constrained LLM can execute the rank-1 transcript protocol.
@@ -134,14 +135,20 @@ supporting the use of the API-backed model as a constrained protocol executor.
 
 ## Manuscript Framing
 
-The main text should avoid presenting black-box LLM weight estimation as the central
-theorem. The strongest framing is:
+The manuscript should be scoped as:
 
-- Core method: exact RTC under a pre-specified rank-1 transcript protocol.
+> Randomized Transcript Carving for valid p-values after constrained LLM-assisted
+> hypothesis selection under a randomized transcript protocol.
+
+The main comparison is naive selected p-values versus sample splitting versus exact
+RTC. The main text should not present black-box LLM weight estimation as solved or as
+the central theorem. The strongest framing is:
+
+- Core method: exact RTC under a pre-specified rank-1 randomized transcript protocol.
 - LLM role: protocol executor that receives only randomized transcript information.
 - Audit role: verify that the chosen model/prompt follows the rank-1 instruction.
-- Extension: unconstrained black-box LLM selection can be handled if selection weights
-  are known or estimated with additional uncertainty.
+- Extension: unconstrained black-box LLM selection may be handled if selection weights
+  are known, sharply bounded, or estimated with additional uncertainty accounted for.
 
 The first conservative black-box bounded-weight pilot is documented in
 `blackbox_bounded_weight_pilot.md`. In that pilot, the conservative upper p-value bound
@@ -150,8 +157,8 @@ on a coarse 7-node quadrature grid. A targeted allocation with `500` calls at th
 decisive middle node and `100` calls at the other nodes reduced the conservative upper
 bound to `0.0477`, but the frozen new-seed replication under the same allocation gave
 `p_upper=0.0730`. This supports keeping black-box bounded selection-weight inference as
-a serious extension/sensitivity analysis for now, while exact rank-1 RTC remains the
-main theorem. Offline sensitivity analysis of the saved node counts gives the same
-conclusion: the exploratory run stays below `0.05` through the `95%` confidence setting,
-but the frozen replication remains above `0.05` even at `80%`, driven by a lower
-middle-node selection estimate.
+a serious but unresolved extension/sensitivity analysis for now, while exact rank-1 RTC
+remains the main theorem. Offline sensitivity analysis of the saved node counts gives
+the same conclusion: the exploratory run stays below `0.05` through the `95%`
+confidence setting, but the frozen replication remains above `0.05` even at `80%`,
+driven by a lower middle-node selection estimate.

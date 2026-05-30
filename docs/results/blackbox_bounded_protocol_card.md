@@ -109,7 +109,8 @@ OPENAI_API_KEY="$(security find-generic-password -a "$USER" -s openai-api-key -w
 ## Planned Sensitivity Analyses
 
 These are not primary success criteria for the new-seed replication, but should be
-reported before the black-box bounded result is promoted to the main theorem.
+reported before the black-box bounded result is described as more than a secondary
+extension.
 
 1. Confidence-level sensitivity:
    recompute bounds at `0.80`, `0.90`, `0.95`, and possibly `0.99`.
@@ -126,6 +127,6 @@ reported before the black-box bounded result is promoted to the main theorem.
 ## Interpretation Rule
 
 If the new-seed replication also gives `p_upper < 0.05`, conservative black-box bounded
-RTC becomes a serious candidate for a prominent second theorem or the main LLM theorem.
-If it does not, keep exact rank-1 RTC as the main theorem and present black-box bounded
-RTC as a promising but still sensitivity-dependent extension.
+RTC becomes a serious candidate for a prominent secondary theorem. If it does not, keep
+exact rank-1 RTC as the main theorem and present black-box bounded RTC as a promising
+but still sensitivity-dependent extension.

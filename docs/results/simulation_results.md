@@ -2,17 +2,17 @@
 
 ## Research Question
 
-The project studies valid inference after data-dependent, LLM-assisted hypothesis
-generation. The working statistical claim is:
+The project studies valid p-values after constrained LLM-assisted hypothesis selection
+under a randomized transcript protocol. The working statistical claim is:
 
-> Hypotheses generated after data exploration are selected hypotheses. Ordinary p-values
+> Hypotheses chosen after data exploration are selected hypotheses. Ordinary p-values
 > are not valid unless the selection process is accounted for.
 
-The main theorem in `docs/theory/main_llm_selective_inference_theorem.md` formalizes an
-LLM-assisted workflow as a black-box selector that only observes a controlled randomized
-transcript. It proves selected-hypothesis Type I control when the final p-value
-conditions on the transcript-induced selection event and the conditional null law is
-correctly specified.
+The main theorem in `docs/theory/main_llm_selective_inference_theorem.md` formalizes
+exact Randomized Transcript Carving (RTC) for a constrained LLM-assisted workflow that
+only observes a controlled randomized transcript. It proves selected-hypothesis Type I
+control when the final p-value conditions on the transcript-induced selection event and
+the conditional null law is correctly specified.
 
 The simulations below test special cases and consequences of that theorem. They are
 intended to evaluate the inferential procedures, not to make a domain-specific
@@ -447,8 +447,8 @@ for checking whether a valid selected test rejects more often, but it is not the
 recovering the planted signal. The main manuscript claim should therefore be:
 
 - Naive post-selection inference is invalid in every tested setting.
-- The main theorem gives the black-box selective-validity target for randomized
-  transcript workflows.
+- The main theorem gives the exact RTC selective-validity target for constrained
+  LLM-assisted selection under randomized transcript workflows.
 - Sample splitting and transcript corrections control selected-hypothesis Type I error
   in the reported simulation grids.
 - Transcript corrections can improve selected-hypothesis rejection rates, but the

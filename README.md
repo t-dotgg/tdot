@@ -1,25 +1,31 @@
-# Selective Inference After Adaptive Hypothesis Generation
+# Randomized Transcript Carving for Constrained LLM-Assisted Selection
 
-This repository contains theory notes and simulation code for valid inference after an
-LLM-assisted workflow has helped choose a hypothesis from data. The central problem is
-that ordinary p-values are not calibrated when the same exploratory evidence is used
-both to choose a hypothesis and to test it.
+This repository contains theory notes and simulation code for valid p-values after
+constrained LLM-assisted hypothesis selection under a randomized transcript protocol.
+The central problem is that ordinary p-values are not calibrated when the same
+exploratory evidence is used both to choose a hypothesis and to test it.
 
-The project treats prompts, code output, plots, model responses, and analyst choices as
-one black-box selection procedure. The main theorem shows that selected-hypothesis
-p-values can be valid if the workflow only sees a controlled randomized transcript and
-the final test conditions on the induced selection event. The simulations then test the
-theorem's Gaussian and semi-synthetic consequences.
+The main manuscript spine is exact Randomized Transcript Carving (RTC): a constrained
+LLM receives only transcript-visible randomized scores, selects according to a
+pre-specified rank-1 transcript rule, and the final test conditions on that
+transcript-induced selection event. The simulations compare naive selected p-values,
+sample splitting, and exact RTC in Gaussian and TCGA-derived semi-synthetic panels.
+Free-form black-box LLM selection is treated as a secondary extension because its
+selection weights must be estimated or bounded before validity can be claimed.
 
 ## Main Ideas
 
 - Naive selected p-values can be severely anti-conservative.
 - Sample splitting controls Type I error by separating selection from inference, but
   uses only part of the data for the final test.
-- Randomized transcript methods condition on the selection event and can recover some
+- Exact RTC conditions on the randomized-transcript selection event and can recover
   rejection efficiency while preserving selected-hypothesis validity.
-- The main theorem does not require modeling the internal language model; it requires
-  modeling the information made available to the black-box selector.
+- The main theorem is for constrained LLM-assisted hypothesis selection under a
+  pre-specified randomized transcript protocol. Protocol violations are logged rather
+  than treated as valid exact-weight selections.
+- Black-box/free-form LLM selection is a sensitivity-analysis extension. It becomes
+  defensible only when selection weights are known, sharply bounded, or otherwise
+  represented with uncertainty accounted for.
 - In correlated designs, selected-hypothesis rejection and recovery of the planted
   signal are different endpoints. The stricter scientific metric is the joint event:
   select the planted signal and reject it.
@@ -157,8 +163,8 @@ python scripts/run_gdc_robustness_grid.py \
 ## Current Findings
 
 The simulations consistently show that naive post-selection p-values are invalid after
-adaptive hypothesis choice. Sample splitting and the transcript corrections remain near
-the target Type I error in the reported grids.
+constrained randomized-transcript hypothesis selection. Sample splitting and exact RTC
+remain near the target Type I error in the reported grids.
 
 The main theorem explains why this is the right target: validity is for the selected
 hypothesis, conditional on the information exposed through the randomized transcript.
@@ -186,6 +192,7 @@ python -m ruff check .
 ## Status
 
 This is a research codebase supporting manuscript development. The current results
-combine a general black-box selective-inference theorem with Gaussian, correlated, and
-GDC semi-synthetic simulation evidence. Claims about power are design-dependent and
-should distinguish selected-target inference from planted-signal recovery.
+support exact RTC for constrained LLM-assisted selection under a randomized transcript
+protocol, with black-box/free-form LLM selection documented as an unresolved extension.
+Claims about power are design-dependent and should distinguish selected-target
+inference from planted-signal recovery.

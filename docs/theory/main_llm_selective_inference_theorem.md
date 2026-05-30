@@ -1,13 +1,14 @@
-# Main Theorem: Selective Inference After LLM-Assisted Hypothesis Generation
+# Main Theorem: Randomized Transcript Carving for Constrained LLM-Assisted Selection
 
 ## Goal
 
-This note separates the manuscript's core theorem from a broader black-box extension.
-The core manuscript claim is:
+This note separates the manuscript's core Randomized Transcript Carving (RTC) theorem
+from broader black-box LLM extensions. The core manuscript claim is:
 
-> If an LLM-assisted workflow is constrained to choose the rank-1 entry of a
-> randomized transcript, then the exact randomized-transcript selection weight is
-> known and the selected-hypothesis p-value is valid.
+> If constrained LLM-assisted hypothesis selection is conducted under a pre-specified
+> randomized transcript protocol and the accepted output is the transcript rank-1
+> feature, then the exact randomized-transcript selection weight is known and the
+> selected-hypothesis p-value is valid.
 
 The broader extension is:
 
@@ -24,7 +25,9 @@ than reporting the exact-weight p-value as valid.
 The black-box theorem remains useful as an extension or sensitivity analysis. It treats
 the LLM, prompts, code output, plots, and analyst choices as one possibly randomized
 selector. It does not require modeling the internal language model, but it does require
-the selection weight \(w_j(v;c)\) to be known or accurately represented.
+the selection weight \(w_j(v;c)\) to be known, sharply bounded, or otherwise
+represented with uncertainty accounted for. The current black-box pilots do not solve
+this problem for free-form selection; they document feasibility and instability.
 
 ## Setup
 
@@ -128,7 +131,7 @@ p_j^{\mathrm{sel}}
 }.
 \]
 
-The denominator is the probability that the black-box transcript workflow would have
+The denominator is the probability that the randomized transcript workflow would have
 selected \(j\), conditional on \(C_j=C_j^{obs}\), under the null law for \(H_j\).
 
 ## Theorem
@@ -138,7 +141,7 @@ continuous.
 
 Assume:
 
-1. The hypothesis-generation protocol is fixed before final inference.
+1. The randomized transcript protocol is fixed before final inference.
 2. The analyst/LLM selection rule only uses the randomized transcript \(\mathcal T\)
    and independent algorithmic randomness \(U\).
 3. For each selected \(j\), the conditional null density \(f_{j,0}(v \mid c)\) is
@@ -213,10 +216,9 @@ should be logged, audited, and excluded or rerun under a pre-specified failure p
 If the LLM is allowed to make unconstrained choices from the transcript, the same
 conditional validity result applies with the general selection weight \(w_j(v;c)\).
 However, this weight is now a property of the full prompt/model/transcript workflow. It
-must be computed, represented, or estimated. A Monte Carlo estimate can support a
-sensitivity analysis, but it introduces an additional simulation-error layer and should
-not be presented as the core exact-weight theorem unless that uncertainty is handled
-explicitly.
+must be computed, represented, or estimated with uncertainty accounted for. A Monte
+Carlo estimate can support a sensitivity analysis, but it introduces an additional
+simulation-error layer and should not be presented as the core exact-weight theorem.
 
 ## Conservative Bounded-Weight Extension
 
@@ -265,9 +267,10 @@ p_{\min} \le p \le p_{\max}.
 
 Thus \(p_{\max}\) is the reported conservative black-box selective p-value bound. In
 the implementation, the node-wise intervals are Clopper-Pearson binomial intervals with
-Bonferroni correction across quadrature nodes. This extension can make free-form LLM
-selection defensible, but its power depends on the tightness of the weight intervals,
-the number of quadrature nodes, and the number of LLM calls per node.
+Bonferroni correction across quadrature nodes. This extension is a route toward
+defensible free-form LLM selection, but it is not the main theorem and it is not solved
+by the current pilots. Its power depends on the tightness of the weight intervals, the
+number of quadrature nodes, and the number of LLM calls per node.
 
 ## Proof
 
@@ -391,16 +394,19 @@ randomized black-box selection event.
 This theorem proves Type I control for the selected hypothesis under the specified
 protocol. It supports the core paper claim:
 
-> LLM-assisted hypothesis generation can be treated as black-box selection, and valid
-> p-values are possible if the LLM only sees a controlled randomized transcript and the
-> final p-value conditions on the induced selection event.
+> Under a pre-specified randomized transcript protocol, constrained LLM-assisted
+> hypothesis selection admits valid selected-hypothesis p-values when the final p-value
+> conditions on the transcript-induced selection event.
 
 It does not prove validity when:
 
 - the LLM sees unrestricted raw data that is not included in the modeled transcript;
 - the analyst changes the protocol after seeing preliminary results;
 - the covariance or conditional null law is misspecified;
-- numerical quadrature or Monte Carlo error is ignored;
+- numerical quadrature, Monte Carlo weight estimation, or bounded-weight uncertainty is
+  ignored;
+- free-form black-box LLM selection weights are treated as known without a valid
+  estimation or bounding argument;
 - the goal is FDR control over many selected hypotheses rather than one selected
   hypothesis.
 
