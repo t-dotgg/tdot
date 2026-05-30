@@ -9,7 +9,9 @@ from selective_inference_sim.llm_workflow import (
     BlackBoxBoundedSelectivePValueResult,
     LocalTranscriptSelector,
     OpenAIResponsesSelector,
+    RandomizedTranscript,
     SelectorResponse,
+    TranscriptEntry,
     bounded_selection_weight_p_value,
     build_randomized_transcript,
     estimate_selection_weight,
@@ -75,6 +77,24 @@ def test_render_freeform_prompt_does_not_force_rank_one():
     assert "select the rank 1" not in prompt.lower()
     assert "Return JSON" in prompt
     assert "randomized_score" in prompt
+
+
+def test_render_scoring_prompt_requests_feature_scores_and_frozen_rule():
+    transcript = build_randomized_transcript(
+        np.array([1.2, 1.0, 0.4], dtype=np.float64),
+        feature_names=("gene_a", "gene_b", "gene_c"),
+        tau=0.4,
+        rng=np.random.default_rng(3),
+        top_k=3,
+    )
+
+    prompt = render_hypothesis_prompt(transcript, prompt_mode="scoring")
+
+    assert "RTC_PROMPT_V1" in prompt
+    assert "score every transcript feature" in prompt.lower()
+    assert "0 to 100" in prompt
+    assert "select the rank 1" not in prompt.lower()
+    assert "scores" in prompt
 
 
 def test_local_transcript_selector_chooses_top_visible_entry():
@@ -247,6 +267,61 @@ def test_openai_responses_selector_parses_json_response():
     assert call["seed"] == 123
     assert call["input"][0]["role"] == "user"
     assert "RTC_PROMPT_V1" in call["input"][0]["content"]
+
+
+def test_openai_responses_selector_applies_scoring_rule_with_rank_tie_break():
+    class FakeResponse:
+        output_text = """
+        {
+          "scores": [
+            {"feature": "gene_a", "score": 90},
+            {"feature": "gene_b", "score": 90},
+            {"feature": "gene_c", "score": 15}
+          ]
+        }
+        """
+
+    class FakeResponses:
+        def __init__(self):
+            self.calls = []
+
+        def create(self, **kwargs):
+            self.calls.append(kwargs)
+            return FakeResponse()
+
+    class FakeClient:
+        def __init__(self):
+            self.responses = FakeResponses()
+
+    transcript = RandomizedTranscript(
+        prompt_id="rtc_prompt_v1",
+        tau=0.5,
+        feature_count=3,
+        entries=(
+            TranscriptEntry(feature_name="gene_b", transcript_score=2.0, rank=1),
+            TranscriptEntry(feature_name="gene_a", transcript_score=1.9, rank=2),
+            TranscriptEntry(feature_name="gene_c", transcript_score=0.1, rank=3),
+        ),
+    )
+    client = FakeClient()
+    selector = OpenAIResponsesSelector(
+        client=client,
+        model="gpt-test",
+        temperature=0.0,
+        selection_mode="scoring",
+    )
+
+    response = selector.select(
+        render_hypothesis_prompt(transcript, prompt_mode="scoring"),
+        transcript,
+    )
+
+    assert response.selected_feature == "gene_b"
+    assert response.selected_rank == 1
+    assert "scores" in response.response_text
+    schema = client.responses.calls[0]["text"]["format"]["schema"]
+    assert "scores" in schema["properties"]
+    assert schema["required"] == ["scores"]
 
 
 def test_openai_responses_selector_omits_seed_when_client_does_not_accept_it():

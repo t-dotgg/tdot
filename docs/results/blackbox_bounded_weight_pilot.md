@@ -159,11 +159,13 @@ shows that even modest weight shifts keep the replication near or above `0.05`.
 
 The next black-box run should:
 
-1. test a finer quadrature grid with enough calls at the decisive middle nodes,
-2. pool or formally plan additional independent calls only under a new frozen protocol,
-3. consider a slightly more structured freeform protocol that preserves black-box
-   selection while reducing unstable middle-node behavior, and
-4. use an adaptive allocation that spends more calls where the weight interval affects
+1. test the structured free-form scoring protocol frozen in
+   `blackbox_scoring_protocol_card.md`,
+2. test a finer quadrature grid with enough calls at the decisive middle nodes,
+3. pool or formally plan additional independent calls only under a new frozen protocol,
+4. consider additional scoring/ranking constraints only if they are frozen before API
+   calls, and
+5. use an adaptive allocation that spends more calls where the weight interval affects
    \(p_{\max}\) most.
 
 The exact rank-1 RTC result remains the cleanest main theorem. The conservative

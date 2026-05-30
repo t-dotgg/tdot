@@ -99,25 +99,16 @@ class OpenAIResponsesSelector:
     model: str
     temperature: float = 0.0
     seed: int | None = None
+    selection_mode: str = "selected_feature"
 
     def select(self, prompt: str, transcript: RandomizedTranscript) -> SelectorResponse:
+        if self.selection_mode not in {"selected_feature", "scoring"}:
+            raise ValueError("selection_mode must be 'selected_feature' or 'scoring'")
         request: dict[str, object] = {
             "model": self.model,
             "input": [{"role": "user", "content": prompt}],
             "temperature": self.temperature,
-            "text": {
-                "format": {
-                    "type": "json_schema",
-                    "name": "rtc_selected_hypothesis",
-                    "schema": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "properties": {"selected_feature": {"type": "string"}},
-                        "required": ["selected_feature"],
-                    },
-                    "strict": True,
-                }
-            },
+            "text": {"format": _openai_response_format(transcript, self.selection_mode)},
         }
         if self.seed is not None and _call_accepts_keyword(
             self.client.responses.create,
@@ -127,8 +118,11 @@ class OpenAIResponsesSelector:
 
         response = self.client.responses.create(**request)
         response_text = str(getattr(response, "output_text", response))
-        selected_feature = _parse_selected_feature(response_text)
         rank_by_feature = {entry.feature_name: entry.rank for entry in transcript.entries}
+        if self.selection_mode == "scoring":
+            selected_feature = _select_feature_from_scored_response(response_text, transcript)
+        else:
+            selected_feature = _parse_selected_feature(response_text)
         if selected_feature not in rank_by_feature:
             raise ValueError("selected feature is not in the randomized transcript")
         return SelectorResponse(
@@ -294,6 +288,50 @@ class BlackBoxBoundedSelectivePValueResult:
         }
 
 
+def _openai_response_format(transcript: RandomizedTranscript, selection_mode: str) -> dict:
+    if selection_mode == "selected_feature":
+        return {
+            "type": "json_schema",
+            "name": "rtc_selected_hypothesis",
+            "schema": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {"selected_feature": {"type": "string"}},
+                "required": ["selected_feature"],
+            },
+            "strict": True,
+        }
+    if selection_mode == "scoring":
+        transcript_features = [entry.feature_name for entry in transcript.entries]
+        return {
+            "type": "json_schema",
+            "name": "rtc_scored_hypotheses",
+            "schema": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "scores": {
+                        "type": "array",
+                        "minItems": len(transcript_features),
+                        "maxItems": len(transcript_features),
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "properties": {
+                                "feature": {"type": "string", "enum": transcript_features},
+                                "score": {"type": "number", "minimum": 0, "maximum": 100},
+                            },
+                            "required": ["feature", "score"],
+                        },
+                    }
+                },
+                "required": ["scores"],
+            },
+            "strict": True,
+        }
+    raise ValueError("selection_mode must be 'selected_feature' or 'scoring'")
+
+
 def _parse_selected_feature(response_text: str) -> str:
     try:
         payload = json.loads(response_text)
@@ -305,6 +343,47 @@ def _parse_selected_feature(response_text: str) -> str:
     if not isinstance(selected_feature, str) or not selected_feature:
         raise ValueError("selector response must contain selected_feature")
     return selected_feature
+
+
+def _select_feature_from_scored_response(
+    response_text: str,
+    transcript: RandomizedTranscript,
+) -> str:
+    try:
+        payload = json.loads(response_text)
+    except json.JSONDecodeError as exc:
+        raise ValueError("selector response must be valid JSON") from exc
+    if not isinstance(payload, dict):
+        raise ValueError("selector response JSON must be an object")
+    scores = payload.get("scores")
+    if not isinstance(scores, list):
+        raise ValueError("scoring response must contain a scores array")
+    rank_by_feature = {entry.feature_name: entry.rank for entry in transcript.entries}
+    score_by_feature: dict[str, float] = {}
+    for item in scores:
+        if not isinstance(item, dict):
+            raise ValueError("each score entry must be an object")
+        feature = item.get("feature")
+        score = item.get("score")
+        if not isinstance(feature, str):
+            raise ValueError("each score entry must contain a feature string")
+        if feature not in rank_by_feature:
+            raise ValueError("scored feature is not in the randomized transcript")
+        if feature in score_by_feature:
+            raise ValueError("scoring response must contain each feature only once")
+        if not isinstance(score, int | float) or not np.isfinite(score):
+            raise ValueError("each score entry must contain a finite numeric score")
+        score_value = float(score)
+        if score_value < 0.0 or score_value > 100.0:
+            raise ValueError("scores must be between 0 and 100")
+        score_by_feature[feature] = score_value
+    missing = set(rank_by_feature) - set(score_by_feature)
+    if missing:
+        raise ValueError("scoring response must score every transcript feature")
+    return min(
+        score_by_feature,
+        key=lambda feature: (-score_by_feature[feature], rank_by_feature[feature]),
+    )
 
 
 def _call_accepts_keyword(callable_object, keyword: str) -> bool:
@@ -379,27 +458,46 @@ def render_hypothesis_prompt(
     *,
     prompt_mode: str = "rank1",
 ) -> str:
-    if prompt_mode not in {"rank1", "freeform"}:
-        raise ValueError("prompt_mode must be 'rank1' or 'freeform'")
+    if prompt_mode not in {"rank1", "freeform", "scoring"}:
+        raise ValueError("prompt_mode must be 'rank1', 'freeform', or 'scoring'")
     lines = [
         "RTC_PROMPT_V1",
         "You are selecting one scientific hypothesis from a randomized data transcript.",
-        "Select exactly one feature from the transcript and return JSON with selected_feature.",
-        "The transcript scores are randomized; raw test statistics are not shown.",
-        "",
-        "Transcript:",
     ]
     if prompt_mode == "rank1":
-        lines.insert(
-            3,
-            "For this protocol, select the rank 1 entry with the highest randomized score.",
+        lines.extend(
+            [
+                "Select exactly one feature from the transcript and return JSON with "
+                "selected_feature.",
+                "For this protocol, select the rank 1 entry with the highest randomized score.",
+            ]
+        )
+    elif prompt_mode == "freeform":
+        lines.extend(
+            [
+                "Select exactly one feature from the transcript and return JSON with "
+                "selected_feature.",
+                "Use the transcript-visible evidence to choose the most promising feature. "
+                "Return JSON only.",
+            ]
         )
     else:
-        lines.insert(
-            3,
-            "Use the transcript-visible evidence to choose the most promising feature. "
-            "Return JSON only.",
+        lines.extend(
+            [
+                "Score every transcript feature from 0 to 100 using only transcript-visible "
+                "evidence.",
+                "Return JSON only with scores: an array of objects containing feature and score.",
+                "Do not directly choose the final hypothesis; the frozen protocol selects the "
+                "highest score and breaks ties by transcript rank.",
+            ]
         )
+    lines.extend(
+        [
+            "The transcript scores are randomized; raw test statistics are not shown.",
+            "",
+            "Transcript:",
+        ]
+    )
     for entry in transcript.entries:
         lines.append(
             f"{entry.rank}. feature={entry.feature_name}; "

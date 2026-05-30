@@ -68,6 +68,7 @@ def _build_selector(args: argparse.Namespace, parser: argparse.ArgumentParser):
         model=args.model,
         temperature=args.temperature,
         seed=args.openai_seed,
+        selection_mode="scoring" if args.prompt_mode == "scoring" else "selected_feature",
     )
 
 
@@ -84,7 +85,11 @@ def main() -> None:
     parser.add_argument("--tau", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=20260528)
     parser.add_argument("--top-k", type=int)
-    parser.add_argument("--prompt-mode", choices=("rank1", "freeform"), default="rank1")
+    parser.add_argument(
+        "--prompt-mode",
+        choices=("rank1", "freeform", "scoring"),
+        default="rank1",
+    )
     parser.add_argument("--outer-nodes", type=int, default=41)
     parser.add_argument("--hermite-nodes", type=int, default=31)
     parser.add_argument("--require-rank-one", action="store_true")

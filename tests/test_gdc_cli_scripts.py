@@ -382,6 +382,81 @@ class OpenAI:
     assert payload["selector_response"]["response_text"] == '{"selected_feature": "gene_b"}'
 
 
+def test_llm_transcript_demo_runner_supports_openai_scoring_protocol(tmp_path):
+    fake_sdk_dir = tmp_path / "fake_sdk"
+    fake_sdk_dir.mkdir()
+    (fake_sdk_dir / "openai.py").write_text(
+        """
+class _Response:
+    output_text = (
+        '{"scores":['
+        '{"feature":"gene_a","score":10},'
+        '{"feature":"gene_b","score":95},'
+        '{"feature":"gene_c","score":20}'
+        ']}'
+    )
+
+
+class _Responses:
+    def create(self, **kwargs):
+        if kwargs["text"]["format"]["name"] != "rtc_scored_hypotheses":
+            raise AssertionError("scoring schema was not requested")
+        if "score every transcript feature" not in kwargs["input"][0]["content"].lower():
+            raise AssertionError("scoring prompt was not rendered")
+        return _Response()
+
+
+class OpenAI:
+    def __init__(self):
+        self.responses = _Responses()
+""".lstrip()
+    )
+    statistics = pd.DataFrame(
+        {
+            "feature": ["gene_a", "gene_b", "gene_c"],
+            "z": [0.1, 2.2, -0.3],
+        }
+    )
+    statistics_path = tmp_path / "statistics.csv"
+    output_dir = tmp_path / "llm_demo_openai_scoring"
+    statistics.to_csv(statistics_path, index=False)
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(fake_sdk_dir)
+    env["OPENAI_API_KEY"] = "fake-key"
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/run_llm_transcript_demo.py",
+            "--selector",
+            "openai",
+            "--model",
+            "fake-model",
+            "--statistics-csv",
+            str(statistics_path),
+            "--output-dir",
+            str(output_dir),
+            "--tau",
+            "0.01",
+            "--seed",
+            "42",
+            "--prompt-mode",
+            "scoring",
+            "--outer-nodes",
+            "15",
+            "--hermite-nodes",
+            "11",
+        ],
+        check=True,
+        env=env,
+    )
+
+    payload = json.loads((output_dir / "llm_transcript_demo_result.json").read_text())
+    assert payload["prompt_mode"] == "scoring"
+    assert payload["selected_feature"] == "gene_b"
+    assert "scores" in payload["selector_response"]["response_text"]
+
+
 def test_llm_transcript_demo_runner_can_require_rank_one_protocol(tmp_path):
     fake_sdk_dir = tmp_path / "fake_sdk"
     fake_sdk_dir.mkdir()
