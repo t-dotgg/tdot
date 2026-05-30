@@ -100,6 +100,44 @@ allocation with seed `20260602`:
 | 5.932 | 100 | 100 | 1.000 | 0.952 | 1.000 |
 | 7.593 | 100 | 100 | 1.000 | 0.952 | 1.000 |
 
+## Offline Sensitivity Analysis
+
+The saved node counts can be reanalyzed without new API calls:
+
+```bash
+/opt/homebrew/bin/python3.11 scripts/analyze_blackbox_bounded_sensitivity.py \
+  --statistics-csv outputs/llm_demo_panel_tcga_smoke/llm_demo_panel_statistics.csv \
+  --result-json outputs/llm_blackbox_bounded_pilot_tcga_nodes7_targeted500/llm_transcript_demo_result.json \
+  --result-json outputs/llm_blackbox_bounded_pilot_tcga_nodes7_targeted500_seed20260602/llm_transcript_demo_result.json \
+  --output-csv outputs/llm_blackbox_bounded_sensitivity/sensitivity.csv \
+  --confidence-levels 0.8,0.9,0.95,0.99 \
+  --perturbations 0.05,0.1,0.2
+```
+
+Confidence-level sensitivity:
+
+| run | confidence | point p-value | p_lower | p_upper | middle estimate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| exploratory targeted | 0.80 | 0.0354 | 0.0266 | 0.0461 | 0.128 |
+| exploratory targeted | 0.90 | 0.0354 | 0.0257 | 0.0477 | 0.128 |
+| exploratory targeted | 0.95 | 0.0354 | 0.0250 | 0.0492 | 0.128 |
+| exploratory targeted | 0.99 | 0.0354 | 0.0234 | 0.0524 | 0.128 |
+| frozen replication | 0.80 | 0.0507 | 0.0362 | 0.0701 | 0.088 |
+| frozen replication | 0.90 | 0.0507 | 0.0348 | 0.0730 | 0.088 |
+| frozen replication | 0.95 | 0.0507 | 0.0336 | 0.0757 | 0.088 |
+| frozen replication | 0.99 | 0.0507 | 0.0312 | 0.0819 | 0.088 |
+
+Relative perturbation sensitivity around the point-estimated weights:
+
+| run | perturbation | point p-value | p_lower | p_upper | middle estimate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| exploratory targeted | 0.05 | 0.0354 | 0.0321 | 0.0372 | 0.128 |
+| exploratory targeted | 0.10 | 0.0354 | 0.0291 | 0.0392 | 0.128 |
+| exploratory targeted | 0.20 | 0.0354 | 0.0239 | 0.0438 | 0.128 |
+| frozen replication | 0.05 | 0.0507 | 0.0461 | 0.0532 | 0.088 |
+| frozen replication | 0.10 | 0.0507 | 0.0418 | 0.0560 | 0.088 |
+| frozen replication | 0.20 | 0.0507 | 0.0344 | 0.0625 | 0.088 |
+
 ## Interpretation
 
 The bounded black-box approach is more than a feasibility check, but it is not yet
@@ -115,7 +153,9 @@ to `0.0730`. This means the current black-box bounded result should remain an
 extension/sensitivity analysis rather than the main theorem. The result is still
 scientifically useful because it identifies the exact bottleneck: the freeform LLM's
 selection probability at the central quadrature node is too variable and close to the
-threshold.
+threshold. The offline sensitivity analysis reinforces this: confidence-level changes
+do not rescue the frozen replication, and the point-estimate perturbation analysis
+shows that even modest weight shifts keep the replication near or above `0.05`.
 
 The next black-box run should:
 

@@ -247,6 +247,69 @@ def test_llm_transcript_demo_runner_writes_bounded_black_box_p_value(tmp_path):
     assert [node["draws"] for node in bounded["node_estimates"]] == [4, 5, 6, 7, 8]
 
 
+def test_blackbox_bounded_sensitivity_cli_writes_rows(tmp_path):
+    statistics = pd.DataFrame(
+        {
+            "feature": ["gene_a", "gene_b"],
+            "z": [1.5, -0.2],
+        }
+    )
+    statistics_path = tmp_path / "statistics.csv"
+    result_path = tmp_path / "result.json"
+    output_csv = tmp_path / "sensitivity.csv"
+    statistics.to_csv(statistics_path, index=False)
+    result_path.write_text(
+        json.dumps(
+            {
+                "selected_feature": "gene_a",
+                "bounded_selective_p_value": {
+                    "node_estimates": [
+                        {
+                            "candidate_value": -6.196773353931867,
+                            "draws": 40,
+                            "selection_count": 0,
+                        },
+                        {
+                            "candidate_value": 0.0,
+                            "draws": 80,
+                            "selection_count": 12,
+                        },
+                        {
+                            "candidate_value": 6.196773353931867,
+                            "draws": 40,
+                            "selection_count": 40,
+                        },
+                    ]
+                },
+            }
+        )
+    )
+
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/analyze_blackbox_bounded_sensitivity.py",
+            "--statistics-csv",
+            str(statistics_path),
+            "--result-json",
+            str(result_path),
+            "--output-csv",
+            str(output_csv),
+            "--confidence-levels",
+            "0.8,0.95",
+            "--perturbations",
+            "0.05,0.2",
+        ],
+        check=True,
+    )
+
+    output = pd.read_csv(output_csv)
+    assert set(output["analysis_type"]) == {"confidence", "perturbation"}
+    assert len(output) == 4
+    assert output["p_upper"].between(0.0, 1.0).all()
+    assert output["p_lower"].between(0.0, 1.0).all()
+
+
 def test_llm_transcript_demo_runner_supports_openai_selector_with_fake_sdk(tmp_path):
     fake_sdk_dir = tmp_path / "fake_sdk"
     fake_sdk_dir.mkdir()
