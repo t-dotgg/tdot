@@ -77,8 +77,7 @@ OPENAI_API_KEY=... /opt/homebrew/bin/python3.11 scripts/run_llm_transcript_demo.
   --weight-outer-nodes 7
 ```
 
-An API-backed smoke run with `gpt-4.1-mini` completed successfully after credentials
-and account access were configured.
+The first network-backed smoke attempt reached the OpenAI API with `gpt-4.1-mini`, but the account returned `insufficient_quota`. After quota was fixed, the OpenAI-backed smoke run succeeded.
 
 The guarded exact-weight smoke command selected `gene_b` at transcript rank 1, with:
 
@@ -87,10 +86,7 @@ The guarded exact-weight smoke command selected `gene_b` at transcript rank 1, w
 - `protocol_followed`: `true`
 - `protocol_violation`: `null`
 
-The API-backed selector path is covered by regression tests using an injected client.
-Those tests verify model, prompt input, temperature, JSON structured-output config, and
-seed handling. `OpenAIResponsesSelector` forwards `seed` only when the injected client
-supports that keyword.
+The OpenAI path is also covered by fake-SDK regression tests. Those tests verify model, prompt input, temperature, JSON structured-output config, and seed handling. The installed OpenAI SDK version used in the smoke environment was `2.38.0`; its `responses.create(...)` signature does not accept `seed`, so `OpenAIResponsesSelector` forwards `seed` only when the injected client supports that keyword.
 
 ## TCGA-Derived Panel Smoke
 

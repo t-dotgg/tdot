@@ -6,9 +6,11 @@ from selective_inference_sim.deterministic_transcripts import (
     randomized_transcript_conditional_quadrature_p_value,
 )
 from selective_inference_sim.llm_workflow import (
+    BlackBoxBoundedSelectivePValueResult,
     LocalTranscriptSelector,
     OpenAIResponsesSelector,
     SelectorResponse,
+    bounded_selection_weight_p_value,
     build_randomized_transcript,
     estimate_selection_weight,
     estimated_selection_weight_p_value,
@@ -56,6 +58,23 @@ def test_render_hypothesis_prompt_logs_protocol_and_hides_raw_statistics():
     assert "gene_a" in prompt
     assert "gene_b" in prompt
     assert "2.12345" not in prompt
+
+
+def test_render_freeform_prompt_does_not_force_rank_one():
+    transcript = build_randomized_transcript(
+        np.array([1.2, 1.0, 0.4], dtype=np.float64),
+        feature_names=("gene_a", "gene_b", "gene_c"),
+        tau=0.4,
+        rng=np.random.default_rng(3),
+        top_k=3,
+    )
+
+    prompt = render_hypothesis_prompt(transcript, prompt_mode="freeform")
+
+    assert "RTC_PROMPT_V1" in prompt
+    assert "select the rank 1" not in prompt.lower()
+    assert "Return JSON" in prompt
+    assert "randomized_score" in prompt
 
 
 def test_local_transcript_selector_chooses_top_visible_entry():
@@ -316,3 +335,54 @@ def test_estimated_selection_weight_p_value_is_bounded_and_logged():
     assert result.numerator <= result.denominator
     assert len(result.node_estimates) == 7
     assert all(node.draws == 6 for node in result.node_estimates)
+
+
+def test_bounded_selection_weight_p_value_reports_conservative_bounds():
+    statistics = np.array([0.1, 1.8, -0.5], dtype=np.float64)
+
+    result = bounded_selection_weight_p_value(
+        statistics,
+        feature_names=("gene_a", "gene_b", "gene_c"),
+        selected_feature="gene_b",
+        tau=0.5,
+        selector=LocalTranscriptSelector(),
+        rng=np.random.default_rng(11),
+        weight_draws=12,
+        outer_nodes=7,
+        confidence_level=0.9,
+        prompt_mode="freeform",
+    )
+
+    assert isinstance(result, BlackBoxBoundedSelectivePValueResult)
+    assert result.selected_feature == "gene_b"
+    assert result.selected_index == 1
+    assert 0.0 <= result.p_lower <= result.p_value <= result.p_upper <= 1.0
+    assert result.denominator_estimate > 0.0
+    assert result.denominator_lower >= 0.0
+    assert result.denominator_upper >= result.denominator_estimate
+    assert len(result.node_estimates) == 7
+    assert all(
+        node.lower_bound <= node.estimate <= node.upper_bound
+        for node in result.node_estimates
+    )
+    assert result.to_log_dict()["confidence_level"] == 0.9
+
+
+def test_bounded_selection_weight_p_value_supports_per_node_draws():
+    statistics = np.array([0.1, 1.8, -0.5], dtype=np.float64)
+
+    result = bounded_selection_weight_p_value(
+        statistics,
+        feature_names=("gene_a", "gene_b", "gene_c"),
+        selected_feature="gene_b",
+        tau=0.5,
+        selector=LocalTranscriptSelector(),
+        rng=np.random.default_rng(12),
+        weight_draws=3,
+        node_weight_draws=(3, 4, 5, 6, 7),
+        outer_nodes=5,
+        confidence_level=0.9,
+        prompt_mode="freeform",
+    )
+
+    assert [node.draws for node in result.node_estimates] == [3, 4, 5, 6, 7]

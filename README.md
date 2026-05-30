@@ -1,27 +1,28 @@
 # Selective Inference After Adaptive Hypothesis Generation
 
-This repository contains theory notes and simulation code for post-selection inference
-after data-adaptive hypothesis generation. The central problem is that ordinary
-p-values are not calibrated when the same evidence is used both to choose a hypothesis
-and to test it.
+This repository contains theory notes and simulation code for valid inference after an
+LLM-assisted workflow has helped choose a hypothesis from data. The central problem is
+that ordinary p-values are not calibrated when the same exploratory evidence is used
+both to choose a hypothesis and to test it.
 
-The project studies workflows where an analyst or model chooses a hypothesis after
-seeing a controlled randomized transcript of the data. The final p-value conditions on
-the induced selection event, so inference targets the selected hypothesis rather than a
-fixed hypothesis chosen in advance.
+The project treats prompts, code output, plots, model responses, and analyst choices as
+one black-box selection procedure. The main theorem shows that selected-hypothesis
+p-values can be valid if the workflow only sees a controlled randomized transcript and
+the final test conditions on the induced selection event. The simulations then test the
+theorem's Gaussian and semi-synthetic consequences.
 
 ## Main Ideas
 
-- Naive post-selection p-values can be severely anti-conservative.
+- Naive selected p-values can be severely anti-conservative.
 - Sample splitting controls Type I error by separating selection from inference, but
-  uses less information for the final test.
-- Randomized transcript methods condition on the selection event and can recover power
-  while preserving selected-hypothesis validity.
-- The main implementation uses a rank-1 randomized transcript protocol, where the
-  selection weight is known and the corrected p-value can be computed by quadrature.
-- In correlated designs, selected-hypothesis rejection and planted-signal recovery are
-  distinct endpoints. The stricter scientific endpoint is the joint event: select the
-  planted signal and reject it.
+  uses only part of the data for the final test.
+- Randomized transcript methods condition on the selection event and can recover some
+  rejection efficiency while preserving selected-hypothesis validity.
+- The main theorem does not require modeling the internal language model; it requires
+  modeling the information made available to the black-box selector.
+- In correlated designs, selected-hypothesis rejection and recovery of the planted
+  signal are different endpoints. The stricter scientific metric is the joint event:
+  select the planted signal and reject it.
 
 ## Repository Layout
 
@@ -33,8 +34,8 @@ docs/theory/                   Theorem notes and derivations
 docs/results/                  Curated simulation summaries and interpretation
 ```
 
-Generated data, tables, figures, cache directories, and local environment files are
-ignored by git.
+Generated data, tables, figures, and cache directories are ignored by git. The curated
+results summary is tracked in `docs/results/simulation_results.md`.
 
 ## Installation
 
@@ -44,15 +45,19 @@ The package requires Python 3.10 or newer.
 python -m pip install -e ".[dev]"
 ```
 
-## Key Commands
+## Reproducing Experiments
 
-Run the baseline sample-splitting experiment:
+The main theoretical statement is in
+`docs/theory/main_llm_selective_inference_theorem.md`. The older theorem notes give the
+holdout baseline and special randomized-transcript cases.
+
+Baseline sample-splitting experiment:
 
 ```bash
 python scripts/run_baseline_simulation.py --reps 1000 --seed 20260526
 ```
 
-Run the deterministic transcript grid:
+Deterministic transcript final grid:
 
 ```bash
 python scripts/run_deterministic_final_grid_simulation.py \
@@ -66,7 +71,7 @@ python scripts/run_deterministic_final_grid_simulation.py \
   --jobs 4
 ```
 
-Run the correlated Gaussian tuning grid:
+Correlated Gaussian tuning grid:
 
 ```bash
 python scripts/run_correlated_tuning_simulation.py \
@@ -81,8 +86,21 @@ python scripts/run_correlated_tuning_simulation.py \
   --transcript-counts 3,5
 ```
 
-Prepare a TCGA/GDC expression matrix after downloading the manifest, metadata TSV, and
-STAR-Counts files:
+## TCGA/GDC Semi-Synthetic Workflow
+
+First create GDC query artifacts for TCGA-BRCA Primary Tumor STAR-Counts:
+
+```bash
+python scripts/prepare_gdc_tcga_expression.py \
+  --project TCGA-BRCA \
+  --sample-type "Primary Tumor" \
+  --write-filter-json data/raw/gdc/tcga_brca_star_counts_filter.json \
+  --write-manifest-url data/raw/gdc/tcga_brca_star_counts_manifest_url.txt \
+  --write-metadata-url data/raw/gdc/tcga_brca_star_counts_metadata_url.txt
+```
+
+After downloading the manifest, metadata TSV, and STAR-Counts files from GDC, build a
+log2(TPM + 1) expression matrix:
 
 ```bash
 python scripts/prepare_gdc_tcga_expression.py \
@@ -96,7 +114,7 @@ python scripts/prepare_gdc_tcga_expression.py \
   --duplicate-sample-policy first_file_id
 ```
 
-Run a semi-synthetic TCGA/GDC experiment:
+Run a semi-synthetic selective-inference experiment:
 
 ```bash
 python scripts/run_gdc_semisynthetic_simulation.py \
@@ -113,23 +131,61 @@ python scripts/run_gdc_semisynthetic_simulation.py \
   --hermite-nodes 11
 ```
 
+The runner writes raw results plus summaries for null rejection, selected-hypothesis
+rejection, selection accuracy, and true-signal rejection. It also writes the historical
+`gdc_semisynthetic_power_summary.csv` filename for compatibility; the clearer current
+name is `gdc_semisynthetic_selected_rejection_summary.csv`.
+
+Run the GDC robustness grid across candidate-set sizes, shrinkage levels, and seeds:
+
+```bash
+python scripts/run_gdc_robustness_grid.py \
+  --expression-matrix data/processed/tcga_brca_expression_top500.csv \
+  --output-dir outputs/tables/gdc_robustness \
+  --p-values 25,50,100 \
+  --shrinkages 0.1,0.2,0.5 \
+  --seeds 20260601,20260602,20260603 \
+  --reps 300 \
+  --effect-sizes 0.0,2.0,3.0 \
+  --single-taus 0.5 \
+  --repeated-configs 0.5:3,1.0:3 \
+  --outer-nodes 15 \
+  --hermite-nodes 11 \
+  --jobs 3
+```
+
 ## Current Findings
 
-Across the reported simulation grids, naive post-selection inference is invalid.
-Sample splitting and transcript corrections remain near the target Type I error. In
-independent Gaussian settings, transcript corrections show a clear selected-hypothesis
-power gain over sample splitting. In correlated and TCGA-derived settings, the power
-comparison is more nuanced and should be interpreted using both selected-hypothesis
-rejection and true-signal recovery metrics.
+The simulations consistently show that naive post-selection p-values are invalid after
+adaptive hypothesis choice. Sample splitting and the transcript corrections remain near
+the target Type I error in the reported grids.
+
+The main theorem explains why this is the right target: validity is for the selected
+hypothesis, conditional on the information exposed through the randomized transcript.
+The independent Gaussian experiments show a clear selected-hypothesis power gain for
+the transcript corrections over plain sample splitting. The correlated and GDC-based
+experiments are more nuanced: transcript methods can raise selected-hypothesis
+rejection rates, but the scientific interpretation depends on whether the selected
+hypothesis is the planted signal. For those designs, the headline comparison should use
+the joint true-signal rejection metric rather than selected-hypothesis rejection alone.
 
 ## Verification
 
+Run the test suite:
+
 ```bash
 python -m pytest -q
+```
+
+Run lint checks:
+
+```bash
 python -m ruff check .
 ```
 
 ## Status
 
-This is a research codebase supporting manuscript development. The strongest current
-claim is selected-hypothesis validity under controlled randomized transcript workflows.
+This is a research codebase supporting manuscript development. The current results
+combine a general black-box selective-inference theorem with Gaussian, correlated, and
+GDC semi-synthetic simulation evidence. Claims about power are design-dependent and
+should distinguish selected-target inference from planted-signal recovery.

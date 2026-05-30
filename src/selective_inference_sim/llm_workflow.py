@@ -213,6 +213,30 @@ class SelectionWeightNodeEstimate:
 
 
 @dataclass(frozen=True)
+class BoundedSelectionWeightNodeEstimate:
+    candidate_value: float
+    selected_feature: str
+    draws: int
+    selection_count: int
+    estimate: float
+    lower_bound: float
+    upper_bound: float
+    selection_frequencies: dict[str, int]
+
+    def to_log_dict(self) -> dict[str, object]:
+        return {
+            "candidate_value": self.candidate_value,
+            "selected_feature": self.selected_feature,
+            "draws": self.draws,
+            "selection_count": self.selection_count,
+            "estimate": self.estimate,
+            "lower_bound": self.lower_bound,
+            "upper_bound": self.upper_bound,
+            "selection_frequencies": self.selection_frequencies,
+        }
+
+
+@dataclass(frozen=True)
 class EstimatedSelectivePValueResult:
     selected_feature: str
     selected_index: int
@@ -228,6 +252,44 @@ class EstimatedSelectivePValueResult:
             "p_value": self.p_value,
             "numerator": self.numerator,
             "denominator": self.denominator,
+            "node_estimates": [estimate.to_log_dict() for estimate in self.node_estimates],
+        }
+
+
+@dataclass(frozen=True)
+class BlackBoxBoundedSelectivePValueResult:
+    selected_feature: str
+    selected_index: int
+    p_value: float
+    p_lower: float
+    p_upper: float
+    numerator_estimate: float
+    denominator_estimate: float
+    numerator_lower: float
+    numerator_upper: float
+    denominator_lower: float
+    denominator_upper: float
+    confidence_level: float
+    per_node_alpha: float
+    interval_method: str
+    node_estimates: tuple[BoundedSelectionWeightNodeEstimate, ...]
+
+    def to_log_dict(self) -> dict[str, object]:
+        return {
+            "selected_feature": self.selected_feature,
+            "selected_index": self.selected_index,
+            "p_value": self.p_value,
+            "p_lower": self.p_lower,
+            "p_upper": self.p_upper,
+            "numerator_estimate": self.numerator_estimate,
+            "denominator_estimate": self.denominator_estimate,
+            "numerator_lower": self.numerator_lower,
+            "numerator_upper": self.numerator_upper,
+            "denominator_lower": self.denominator_lower,
+            "denominator_upper": self.denominator_upper,
+            "confidence_level": self.confidence_level,
+            "per_node_alpha": self.per_node_alpha,
+            "interval_method": self.interval_method,
             "node_estimates": [estimate.to_log_dict() for estimate in self.node_estimates],
         }
 
@@ -312,16 +374,32 @@ def build_randomized_transcript(
     )
 
 
-def render_hypothesis_prompt(transcript: RandomizedTranscript) -> str:
+def render_hypothesis_prompt(
+    transcript: RandomizedTranscript,
+    *,
+    prompt_mode: str = "rank1",
+) -> str:
+    if prompt_mode not in {"rank1", "freeform"}:
+        raise ValueError("prompt_mode must be 'rank1' or 'freeform'")
     lines = [
         "RTC_PROMPT_V1",
         "You are selecting one scientific hypothesis from a randomized data transcript.",
         "Select exactly one feature from the transcript and return JSON with selected_feature.",
-        "For this protocol, select the rank 1 entry with the highest randomized score.",
         "The transcript scores are randomized; raw test statistics are not shown.",
         "",
         "Transcript:",
     ]
+    if prompt_mode == "rank1":
+        lines.insert(
+            3,
+            "For this protocol, select the rank 1 entry with the highest randomized score.",
+        )
+    else:
+        lines.insert(
+            3,
+            "Use the transcript-visible evidence to choose the most promising feature. "
+            "Return JSON only.",
+        )
     for entry in transcript.entries:
         lines.append(
             f"{entry.rank}. feature={entry.feature_name}; "
@@ -344,6 +422,7 @@ def estimate_selection_weight(
     rng: np.random.Generator,
     draws: int,
     top_k: int | None = None,
+    prompt_mode: str = "rank1",
 ) -> SelectionWeightEstimate:
     statistics = _validate_statistics_and_names(statistics, feature_names)
     if selected_feature not in set(feature_names):
@@ -361,7 +440,7 @@ def estimate_selection_weight(
             rng=rng,
             top_k=top_k,
         )
-        prompt = render_hypothesis_prompt(transcript)
+        prompt = render_hypothesis_prompt(transcript, prompt_mode=prompt_mode)
         response = selector.select(prompt, transcript)
         frequencies[response.selected_feature] += 1
         call_logs.append(
@@ -400,6 +479,7 @@ def estimated_selection_weight_p_value(
     top_k: int | None = None,
     outer_nodes: int = 21,
     integration_bound: float = 8.0,
+    prompt_mode: str = "rank1",
 ) -> EstimatedSelectivePValueResult:
     statistics = _validate_statistics_and_names(statistics, feature_names)
     index_by_feature = _feature_index_map(feature_names)
@@ -433,6 +513,7 @@ def estimated_selection_weight_p_value(
             rng=rng,
             draws=weight_draws,
             top_k=top_k,
+            prompt_mode=prompt_mode,
         )
         density_weight = float(quadrature_weight * stats.norm.pdf(candidate_value))
         weighted_selection = density_weight * estimate.estimate
@@ -464,6 +545,179 @@ def estimated_selection_weight_p_value(
     )
 
 
+def _clopper_pearson_interval(
+    *,
+    selection_count: int,
+    draws: int,
+    alpha: float,
+) -> tuple[float, float]:
+    if draws < 1:
+        raise ValueError("draws must be at least 1")
+    if selection_count < 0 or selection_count > draws:
+        raise ValueError("selection_count must be between 0 and draws")
+    if alpha <= 0.0 or alpha >= 1.0:
+        raise ValueError("alpha must be between 0 and 1")
+
+    lower = (
+        0.0
+        if selection_count == 0
+        else float(stats.beta.ppf(alpha / 2.0, selection_count, draws - selection_count + 1))
+    )
+    upper = (
+        1.0
+        if selection_count == draws
+        else float(
+            stats.beta.ppf(
+                1.0 - alpha / 2.0,
+                selection_count + 1,
+                draws - selection_count,
+            )
+        )
+    )
+    return lower, upper
+
+
+def bounded_selection_weight_p_value(
+    statistics: NDArray[np.float64],
+    *,
+    feature_names: Sequence[str],
+    selected_feature: str,
+    tau: float,
+    selector: TranscriptSelector,
+    rng: np.random.Generator,
+    weight_draws: int,
+    node_weight_draws: Sequence[int] | None = None,
+    top_k: int | None = None,
+    outer_nodes: int = 21,
+    integration_bound: float = 8.0,
+    confidence_level: float = 0.95,
+    prompt_mode: str = "freeform",
+) -> BlackBoxBoundedSelectivePValueResult:
+    statistics = _validate_statistics_and_names(statistics, feature_names)
+    index_by_feature = _feature_index_map(feature_names)
+    if selected_feature not in index_by_feature:
+        raise ValueError("selected_feature must be in feature_names")
+    if weight_draws < 1:
+        raise ValueError("weight_draws must be at least 1")
+    if outer_nodes < 3:
+        raise ValueError("outer_nodes must be at least 3")
+    if node_weight_draws is not None:
+        if len(node_weight_draws) != outer_nodes:
+            raise ValueError("node_weight_draws length must equal outer_nodes")
+        if any(draws < 1 for draws in node_weight_draws):
+            raise ValueError("node_weight_draws values must be positive")
+    if integration_bound <= 0.0:
+        raise ValueError("integration_bound must be positive")
+    if confidence_level <= 0.0 or confidence_level >= 1.0:
+        raise ValueError("confidence_level must be between 0 and 1")
+
+    selected_index = index_by_feature[selected_feature]
+    nodes, weights = leggauss(outer_nodes)
+    candidates = integration_bound * nodes.astype(np.float64)
+    scaled_weights = integration_bound * weights.astype(np.float64)
+    draw_schedule = (
+        tuple(int(draws) for draws in node_weight_draws)
+        if node_weight_draws is not None
+        else tuple(int(weight_draws) for _ in range(outer_nodes))
+    )
+    observed = float(statistics[selected_index])
+    per_node_alpha = (1.0 - confidence_level) / outer_nodes
+
+    numerator_estimate = 0.0
+    denominator_estimate = 0.0
+    tail_lower = 0.0
+    tail_upper = 0.0
+    non_tail_lower = 0.0
+    non_tail_upper = 0.0
+    denominator_lower = 0.0
+    denominator_upper = 0.0
+    node_estimates: list[BoundedSelectionWeightNodeEstimate] = []
+
+    for candidate_value, quadrature_weight, node_draws in zip(
+        candidates,
+        scaled_weights,
+        draw_schedule,
+        strict=True,
+    ):
+        candidate_statistics = statistics.copy()
+        candidate_statistics[selected_index] = float(candidate_value)
+        estimate = estimate_selection_weight(
+            candidate_statistics,
+            feature_names=feature_names,
+            selected_feature=selected_feature,
+            tau=tau,
+            selector=selector,
+            rng=rng,
+            draws=node_draws,
+            top_k=top_k,
+            prompt_mode=prompt_mode,
+        )
+        lower_bound, upper_bound = _clopper_pearson_interval(
+            selection_count=estimate.selection_count,
+            draws=estimate.draws,
+            alpha=per_node_alpha,
+        )
+        density_weight = float(quadrature_weight * stats.norm.pdf(candidate_value))
+        estimated_weight = density_weight * estimate.estimate
+        lower_weight = density_weight * lower_bound
+        upper_weight = density_weight * upper_bound
+        denominator_estimate += estimated_weight
+        denominator_lower += lower_weight
+        denominator_upper += upper_weight
+        if candidate_value >= observed:
+            numerator_estimate += estimated_weight
+            tail_lower += lower_weight
+            tail_upper += upper_weight
+        else:
+            non_tail_lower += lower_weight
+            non_tail_upper += upper_weight
+        node_estimates.append(
+            BoundedSelectionWeightNodeEstimate(
+                candidate_value=float(candidate_value),
+                selected_feature=selected_feature,
+                draws=estimate.draws,
+                selection_count=estimate.selection_count,
+                estimate=estimate.estimate,
+                lower_bound=lower_bound,
+                upper_bound=upper_bound,
+                selection_frequencies=estimate.selection_frequencies,
+            )
+        )
+
+    if denominator_estimate <= 0.0:
+        raise RuntimeError("estimated selection-weight denominator is zero")
+    p_value = float(np.clip(numerator_estimate / denominator_estimate, 0.0, 1.0))
+    lower_denominator_for_ratio = tail_lower + non_tail_upper
+    upper_denominator_for_ratio = tail_upper + non_tail_lower
+    p_lower = (
+        0.0
+        if lower_denominator_for_ratio <= 0.0
+        else float(np.clip(tail_lower / lower_denominator_for_ratio, 0.0, 1.0))
+    )
+    p_upper = (
+        1.0
+        if upper_denominator_for_ratio <= 0.0
+        else float(np.clip(tail_upper / upper_denominator_for_ratio, 0.0, 1.0))
+    )
+    return BlackBoxBoundedSelectivePValueResult(
+        selected_feature=selected_feature,
+        selected_index=int(selected_index),
+        p_value=p_value,
+        p_lower=p_lower,
+        p_upper=p_upper,
+        numerator_estimate=float(numerator_estimate),
+        denominator_estimate=float(denominator_estimate),
+        numerator_lower=float(tail_lower),
+        numerator_upper=float(tail_upper),
+        denominator_lower=float(denominator_lower),
+        denominator_upper=float(denominator_upper),
+        confidence_level=float(confidence_level),
+        per_node_alpha=float(per_node_alpha),
+        interval_method="clopper_pearson_bonferroni",
+        node_estimates=tuple(node_estimates),
+    )
+
+
 def run_randomized_transcript_llm_workflow(
     statistics: NDArray[np.float64],
     *,
@@ -476,6 +730,7 @@ def run_randomized_transcript_llm_workflow(
     null_mean: NDArray[np.float64] | None = None,
     outer_nodes: int = 41,
     hermite_nodes: int = 31,
+    prompt_mode: str = "rank1",
 ) -> LLMWorkflowResult:
     statistics = _validate_statistics_and_names(statistics, feature_names)
     transcript = build_randomized_transcript(
@@ -485,7 +740,7 @@ def run_randomized_transcript_llm_workflow(
         rng=rng,
         top_k=top_k,
     )
-    prompt = render_hypothesis_prompt(transcript)
+    prompt = render_hypothesis_prompt(transcript, prompt_mode=prompt_mode)
     selector_response = selector.select(prompt, transcript)
     index_by_feature = _feature_index_map(feature_names)
     if selector_response.selected_feature not in index_by_feature:
