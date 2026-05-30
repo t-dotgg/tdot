@@ -159,8 +159,8 @@ shows that even modest weight shifts keep the replication near or above `0.05`.
 
 The next black-box run should:
 
-1. test the structured free-form scoring protocol frozen in
-   `blackbox_scoring_protocol_card.md`,
+1. avoid a large scoring run unless the protocol is revised or a stronger pilot is
+   pre-specified,
 2. test a finer quadrature grid with enough calls at the decisive middle nodes,
 3. pool or formally plan additional independent calls only under a new frozen protocol,
 4. consider additional scoring/ranking constraints only if they are frozen before API

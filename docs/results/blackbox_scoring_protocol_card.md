@@ -109,3 +109,28 @@ This protocol is not the exact rank-1 RTC theorem. It is a structured black-box
 extension. Validity still comes from estimating or bounding the selection weights for
 the frozen scoring selector. The scoring rule should be promoted only if the middle-node
 selection probability is more stable than in the pure freeform pick-one protocol.
+
+## Pilot Result
+
+The small 7-node, 30-call/node scoring pilot was run locally with seed `20260603` and
+wrote:
+
+```bash
+outputs/llm_blackbox_scoring_pilot_tcga_nodes7_draws30/llm_transcript_demo_result.json
+```
+
+Summary:
+
+| prompt mode | calls/node | middle selected | middle estimate | point p-value | p_lower | p_upper |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| scoring | 30 | 3/30 | 0.100 | 0.0448 | 0.0127 | 0.2625 |
+
+For comparison, the earlier pure freeform 30-call/node pilot had middle-node selection
+`5/30 = 0.167` and `p_upper = 0.1023`.
+
+This pilot does not show an obvious stability improvement from scoring. The middle-node
+estimate is between the two pure-freeform larger runs (`0.088` and `0.128`), and the
+conservative upper bound is wide because 30 calls/node leaves the middle-node lower
+confidence bound near zero. The scoring protocol remains conceptually cleaner than
+pick-one freeform, but the first pilot does not justify a large targeted scoring run by
+itself.
